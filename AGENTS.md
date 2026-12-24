@@ -1,464 +1,323 @@
 # AGENTS.md — BidaBida Build Guide
 
-> **Read this before writing any code.** This is the operating manual for the BidaBida capstone build. It fixes the open-source stack, the Alibaba Cloud deployment target, the self-hosted eval and observability tooling, and the rules that keep the project reproducible and compliant.
+> **Read this before writing any code.** This is the operating manual for the BidaBida capstone build. It fixes the final architecture, the 1 GB Alibaba deployment, the LongCat primary / DeepSeek fallback model layer, the LangSmith telemetry and eval stack, and the rules that keep the project reproducible and compliant.
 
 ## 0. Project snapshot
 
 - **Project:** BidaBida — government bid-readiness and tender-compliance copilot for Philippine MSMEs.
 - **Capstone:** Asian Institute of Management, Post-Graduate Certificate in Generative AI and Agentic AI, Pillar 5 (Weeks 23–24).
 - **Repository:** https://github.com/hcdangan/bidabida (public, MIT).
-- **Documentation:** `BidaBida_Project_Documentation_v1.0.docx`, `docs/preview/BidaBida_Project_Documentation.pdf`.
-- **Current status:** design baseline complete; build and evaluation in progress.
+- **Documentation:** `BidaBida_Capstone_Project_Documentation_v2.0.docx`, `docs/preview/BidaBida_Capstone_Project_Documentation_v2.0.pdf`.
+- **Status:** design baseline v2.0; build in progress.
 - **License:** MIT (see `LICENSE`). The AIM logo and third-party content are excluded.
+- **Language:** English-only. No Filipino summary in the MVP.
+- **Host:** Alibaba Cloud Simple Application Server, 2 vCPU / 1 GiB / 30 GiB, Singapore, ~$9.9/year (verify current price).
+- **Models:** LongCat API primary; DeepSeek API fallback. Both subscriptions are already held.
+- **Observability/evals:** LangSmith (hosted) primary; Arize Phoenix optional on a laptop or eval-only.
 
-## 1. Non-negotiable constraints
+## 1. Final architecture at a glance
 
-1. **Open-source software only.** No proprietary SDKs, hosted APIs, or closed-source services in the application, eval, or observability stack. The cloud provider and domain registrar are the exception: they are the deployment platform, not application components.
-2. **No secrets in Git.** `.env`, model weights, tokens, and private keys are never committed.
+```
+User → Caddy (TLS) → app (FastAPI + Gradio/simple UI)
+                       ├─ Model router → LongCat (primary) → DeepSeek (fallback)
+                       ├─ fastembed + bge-small-en-v1.5
+                       ├─ LanceDB/NumPy + SQLite
+                       ├─ Tesseract/RapidOCR (on demand)
+                       ├─ diskcache
+                       └─ OTel → LangSmith (traces/evals)
+
+Golden dataset/evals → LangSmith + evals/results/
+```
+
+- All components run in Docker containers; the host runs Docker and OS-level security.
+- No local LLM, no Phoenix on the server, no Qdrant, no separate worker/embedder, no Valkey/Postgres/Uptime Kuma.
+- English-only; no Filipino summary.
+
+## 2. Non-negotiable constraints
+
+1. **Open-source application components.** The explicit proprietary exceptions are: LongCat API, DeepSeek API, LangSmith, and Alibaba Cloud hosting. Document them in the README and the documentation.
+2. **No secrets in Git.** `.env`, API keys, model weights, and private keys are never committed.
 3. **No PII.** No personal names, phone numbers, emails, account numbers, or faces in code, logs, traces, tests, or the demo.
 4. **No invented results.** Evaluation numbers are recorded only after a run. Targets are labelled as targets.
 5. **Advisory only.** The app never bids, pays, submits, or contacts the BAC.
 6. **Do not modify `requirements/`.** It contains copyrighted AIM documents.
 7. **Do not deploy without approval.** The server is shared infrastructure; deploy only after the user confirms the domain, DNS, and server size.
-8. **Keep the MVP narrow.** Six checks, one document family, one pilot agency, one language pair (English + Filipino summary).
+8. **Keep the MVP narrow.** Six checks, one document family, English-only, 1 GB.
+9. **Avoid spending.** The only hosting cost is Alibaba SAS ~$9.9/year. LongCat and DeepSeek are existing subscriptions. LangSmith free tier is $0. No other costs.
 
-## 2. Open-source stack
+## 3. Hosting: Alibaba Cloud Simple Application Server
 
-### 2.1 Application
+| Item | Value |
+|---|---|
+| Shape | 2 vCPU, 1 GiB RAM, 30 GiB system disk |
+| Bandwidth | 200 Mbit/s |
+| OS | Alibaba Cloud Linux (Docker-compatible) |
+| Region | Singapore (verify availability) |
+| Cost | ~$9.9/year (verify current price) |
+| Runtime | Docker Engine + Compose v2 |
+| Reverse proxy | Caddy + Let's Encrypt |
+| Firewall | UFW + Alibaba security group: 22 (your IP), 80, 443 |
+| Swap | 1–2 GB; `vm.swappiness=10` |
+| Disk | 30 GiB; avoid PyTorch; use ONNX; log rotation |
+| Backups | Alibaba OSS or local volume snapshots via rclone/restic; test restore |
+| Uptime | External free monitor (UptimeRobot/Better Stack) or a cron healthcheck |
+| CI | GitHub Actions free for the public repo; or manual deploy |
+| Domain | A domain you own, or a free DDNS/nip.io hostname; Caddy obtains Let's Encrypt |
 
-| Layer | Component | License | Why |
-|---|---|---|---|
-| Language | Python 3.12 | PSF | Stable, well supported, easy to containerise. |
-| API | FastAPI + Uvicorn | MIT / BSD-3 | Typed, async, small surface. |
-| Validation | Pydantic + pydantic-settings | MIT | Schemas and environment config in one place. |
-| UI | Chainlit | MIT | Chat + file upload + step display; easy to test. |
-| Templating | Jinja2 | BSD-3 | Versioned prompt templates. |
-| Structured output | Outlines or LM Format Enforcer | Apache 2.0 | Constrained JSON for extraction. |
-| Rate limiting | SlowAPI | MIT | Per-IP and per-session limits. |
-| Caching | diskcache (embedded) or Valkey | Apache 2.0 / BSD-3 | Avoid Redis (RSALv2/SSPL). |
-| Config | Environment variables + pydantic-settings | — | No hard-coded values. |
+**Do not use Oracle Cloud, Vercel, or Supabase.** The user has ruled them out.
 
-### 2.2 LLM and model serving
-
-| Option | Model | License | Serving | Notes |
-|---|---|---|---|---|
-| Primary (CPU) | Qwen2.5-7B-Instruct, Q4_K_M | Apache 2.0 | Ollama or llama.cpp | Best balance of quality and CPU speed; multilingual. |
-| Primary (GPU) | Qwen2.5-14B/32B-Instruct | Apache 2.0 | vLLM | Use a separate GPU instance if latency matters. |
-| Fallback (CPU) | Phi-4-mini-Instruct | MIT | Ollama/llama.cpp | Smaller, faster, weaker on long documents. |
-| Multimodal (GPU) | Qwen2.5-VL-7B-Instruct | Apache 2.0 | vLLM/Ollama | Only if GPU; otherwise OCR + text LLM. |
-| Embeddings | BAAI/bge-m3 | MIT | sentence-transformers/FlagEmbedding | Multilingual, good for English/Filipino. |
-| Reranker | BAAI/bge-reranker-v2-m3 | MIT | FlagEmbedding | Cross-encoder reranking. |
-
-**CPU-only rule:** the Alibaba Simple Application Server is CPU-only. Do not plan on running a 14B/32B model on it. Use Qwen2.5-7B Q4 via Ollama/llama.cpp, or OCR + a small text model. If the user needs better latency, deploy the model to a separate GPU instance and keep the app on the simple server.
-
-**Why not Llama/Gemma:** Llama 3.x and Gemma use custom community licenses, not OSI-approved licenses. Qwen2.5 and Phi-4-mini are permissive. If the user explicitly allows community licenses, Llama 3.2-3B is a valid fallback.
-
-### 2.3 RAG and vector search
-
-| Component | Choice | License | Notes |
-|---|---|---|---|
-| BM25 | rank_bm25 | MIT | Lexical retrieval. |
-| Embeddings | sentence-transformers + BGE-M3 | Apache 2.0 / MIT | CPU-friendly. |
-| Vector DB | Qdrant | Apache 2.0 | Docker service; persistent volume. |
-| Reranker | FlagEmbedding BGE-reranker-v2-m3 | Apache 2.0 / MIT | Top-20 rerank. |
-| Fusion | Reciprocal Rank Fusion | — | Implemented in-house. |
-| Chunking | Custom 400–600 token chunks | — | Section metadata preserved. |
-
-Do not use LangChain/LlamaIndex as a hard dependency; a small custom retrieval pipeline is easier to test and license. If you use them, keep them behind an interface.
-
-### 2.4 PDF and OCR
-
-| Component | Choice | License | Notes |
-|---|---|---|---|
-| Text PDF | pypdf + pdfplumber | BSD-3 / MIT | Text and tables. |
-| Scanned PDF | pypdfium2 + PaddleOCR | BSD-3 / Apache 2.0 | Render pages, OCR. |
-| Image OCR | PaddleOCR (CPU) | Apache 2.0 | Better than Tesseract for mixed text. |
-| Fallback OCR | Tesseract | Apache 2.0 | If PaddleOCR is too heavy. |
-| Document parsing | Docling | MIT | Optional; verify the license. |
-
-**Do not use PyMuPDF** in the app: it is AGPL/commercial. Use pypdfium2, pypdf, and pdfplumber instead.
-
-### 2.5 Evaluation
-
-| Component | Choice | License | Role |
-|---|---|---|---|
-| LLM observability + eval UI | Arize Phoenix | Apache 2.0 | Traces, datasets, experiments, evaluators. |
-| RAG metrics | Ragas | Apache 2.0 | Faithfulness, answer relevancy, context precision/recall. |
-| Prompt comparison | Promptfoo | MIT | A/B/C prompt variants, custom graders. |
-| LLM evaluation | DeepEval | MIT | Custom metrics, LLM-as-judge. |
-| RAG triad (optional) | TruLens | MIT | Groundedness, relevance, coherence. |
-| Judge model | Local Qwen2.5 via Ollama/vLLM | Apache 2.0 | No proprietary judge API. |
-
-### 2.6 Observability
-
-| Component | Choice | License | Role |
-|---|---|---|---|
-| Tracing SDK | OpenTelemetry Python | Apache 2.0 | Spans for tools, retrieval, model calls. |
-| Collector | OpenTelemetry Collector | Apache 2.0 | Receive OTLP, export to Phoenix/SigNoz. |
-| LLM traces | Arize Phoenix | Apache 2.0 | Primary LLM observability. |
-| Full-stack (optional) | SigNoz | Apache 2.0 | Logs, metrics, traces in one UI. |
-| Logs (light) | Docker json-file + `docker compose logs` | — | No extra service. |
-| Logs (full) | Loki + Promtail | AGPL v3 | Centralised logs; separate service. |
-| Metrics (light) | node_exporter + Prometheus | Apache 2.0 | Host metrics. |
-| Dashboards (full) | Grafana | AGPL v3 | Dashboards; separate service. |
-| Uptime | Uptime Kuma | MIT | `/health` checks. |
-| Error tracking (optional) | Sentry self-hosted | FSL (not OSI) | Skip for strict open-source; use Phoenix + logs. |
-
-**Minimal observability:** Phoenix + Uptime Kuma + Docker logs. **Full observability:** Phoenix + SigNoz (or Grafana/Prometheus/Loki) + Uptime Kuma.
-
-### 2.7 Infra and ops
-
-| Component | Choice | License |
-|---|---|---|
-| OS | Ubuntu 24.04 LTS | Apache 2.0 / various |
-| Container runtime | Docker Engine + Compose v2 | Apache 2.0 |
-| Reverse proxy | Caddy | Apache 2.0 |
-| TLS | Let's Encrypt | Free CA |
-| Firewall | UFW + Alibaba security group | GPL v2 / proprietary |
-| Brute-force protection | fail2ban | GPL v2 |
-| Backup | rclone or restic to Alibaba OSS | MIT / BSD-2 |
-| Secret scanning | gitleaks | MIT |
-| Dependency scanning | pip-audit, Trivy | Apache 2.0 |
-| SBOM | Syft | Apache 2.0 |
-| CI | GitHub Actions | GitHub-hosted; actions are open-source |
-
-### 2.8 License matrix (summary)
-
-- **Permissive (preferred):** MIT, Apache 2.0, BSD, ISC, PSF.
-- **Weak copyleft (separate services only):** MPL 2.0.
-- **Strong copyleft (separate services only, document it):** AGPL v3 (Grafana, Loki, Tempo), GPL v2 (UFW, fail2ban, Poppler).
-- **Avoid in the app:** AGPL/SSPL libraries linked into the app (e.g., PyMuPDF, Redis).
-- **Avoid entirely:** proprietary SDKs, hosted eval services, closed-source models.
-
-## 3. Alibaba Cloud Simple Application Server
-
-### 3.1 Recommended server
-
-| Item | Minimum | Recommended |
-|---|---|---|
-| vCPU | 2 | 4 |
-| RAM | 4 GB | 8 GB |
-| Disk | 40 GB SSD | 80 GB SSD |
-| Region | Singapore | Singapore |
-| OS | Ubuntu 24.04 LTS | Ubuntu 24.04 LTS |
-
-**Why 8 GB:** the app, Ollama (7B Q4 ≈ 5 GB), Qdrant, and Phoenix together need more than 4 GB. If the server has 4 GB, run the model on a separate GPU/CPU instance and keep only the app, Qdrant, and Phoenix on the server.
-
-### 3.2 OS and Docker
-
-```bash
-sudo apt update && sudo apt upgrade -y
-curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker $USER
-newgrp docker
-docker --version
-docker compose version
-```
-
-### 3.3 Domain and TLS
-
-- Register a domain (e.g., `bidabida.ph`, `bidabida.app`).
-- Create DNS A records:
-  - `app.bidabida.example` → server public IP
-  - `phoenix.bidabida.example` → server public IP (optional; restrict access)
-- Caddy obtains Let's Encrypt certificates automatically.
-
-### 3.4 Docker Compose topology
+## 4. Docker topology (1 GB)
 
 ```yaml
 services:
   app:
-    build: .
+    build: ./app
     env_file: .env
-    ports: ["8000:8000"]
-    depends_on: [qdrant, ollama]
-  qdrant:
-    image: qdrant/qdrant:v1.12.0
-    volumes: [qdrant_data:/qdrant/storage]
-  ollama:
-    image: ollama/ollama:0.5.0
-    volumes: [ollama_data:/root/.ollama]
-    environment: [OLLAMA_HOST=0.0.0.0:11434]
-  phoenix:
-    image: arizeai/phoenix:latest
-    ports: ["6006:6006"]
-    volumes: [phoenix_data:/app/.local/share/phoenix]
+    networks: [frontend, backend]
+    mem_limit: 800m
+    cpus: 1.5
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   caddy:
     image: caddy:2.8
     ports: ["80:80", "443:443"]
-    volumes: [./Caddyfile:/etc/caddy/Caddyfile, caddy_data:/data, caddy_config:/config]
-  uptime-kuma:
-    image: louislam/uptime-kuma:1
-    volumes: [uptime_data:/app/data]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [frontend]
+    mem_limit: 64m
+    restart: unless-stopped
+
 volumes:
-  qdrant_data:
-  ollama_data:
-  phoenix_data:
   caddy_data:
   caddy_config:
-  uptime_data:
+
+networks:
+  frontend:
+  backend:
+    internal: true
 ```
 
-**Note:** pin the image tags to the versions you test. Do not use `latest` in production. Verify the Phoenix image tag and OTLP ports in the Phoenix docs.
+- **No Phoenix, Qdrant, worker, embedder, Valkey, Postgres, or Uptime Kuma on the 1 GB server.**
+- The app is **one process** (FastAPI + Gradio/simple UI); `uvicorn --workers 1`.
+- OCR and extraction run **on demand**, with concurrency 1.
+- Optional `phoenix` profile for eval-only or a laptop; never on the 1 GB server.
 
-### 3.5 Caddyfile
+## 5. Model layer: LongCat primary, DeepSeek fallback
 
-```caddy
-app.bidabida.example {
-    reverse_proxy app:8000
-}
+Both providers are OpenAI-compatible. Use `httpx` or the `openai` client with a configurable base URL.
 
-phoenix.bidabida.example {
-    basicauth {
-        phoenix <bcrypt-hash>
-    }
-    reverse_proxy phoenix:6006
-}
-```
-
-Use `caddy hash-password` to generate the bcrypt hash. Do not expose Phoenix publicly without auth.
-
-### 3.6 Firewall
+**Environment variables:**
 
 ```bash
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
-sudo ufw allow 22/tcp
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw enable
+LONGCAT_API_KEY=...
+LONGCAT_BASE_URL=...
+LONGCAT_MODEL=...
+DEEPSEEK_API_KEY=...
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_MODEL=...
 ```
 
-In the Alibaba Cloud console, allow 22 (your IP only), 80, and 443. Deny everything else.
+**`ModelRouter` policy:**
 
-### 3.7 Persistence and backups
+1. Try the primary provider (LongCat).
+2. Retry once on transient errors with backoff.
+3. Fall back to DeepSeek on: timeout, HTTP 429, HTTP 5xx, invalid JSON, empty output, context/token limit, budget exhaustion, or content filter.
+4. If both fail: return a graceful error or a document-only report.
+5. Log `model.provider`, `model.name`, `fallback.used`, `fallback.reason`, tokens, cost, and latency.
 
-- Docker named volumes for Qdrant, Ollama models, Phoenix, Caddy, Uptime Kuma.
-- Back up the volumes and the `evals/results/` directory to Alibaba OSS with `rclone` or `restic`.
-- Test a restore at least once before the demo.
+**Token exhaustion:** track per-provider usage. When the primary quota or context is exhausted, switch to DeepSeek for the rest of the request or session. Do not double-bill; do not call both providers for the same step.
 
-### 3.8 Secrets
+**Prompt compatibility:** use the same prompt and JSON schema for both. Handle context-length differences by chunking the document. DeepSeek may be stronger at reasoning; LongCat may be faster/cheaper. Choose the primary on measured quality and cost.
 
-- `.env` lives on the server, outside Git.
-- Use `docker compose --env-file .env`.
-- Never commit `.env`, model weights, or tokens.
-- Rotate the Phoenix basic-auth password and any admin token.
+**Security:** keys live in `.env`, never in logs, traces, or the client. Apply rate limits and PII redaction before any provider call.
 
-### 3.9 Health checks and uptime
+**Evaluation:** add fallback scenarios S26–S28 (primary timeout, invalid JSON, token limit). Measure fallback success rate, output quality, latency, and cost.
 
-- App: `GET /health` returns 200 when the model, Qdrant, and rule index are available.
-- Docker healthchecks for `app`, `qdrant`, `ollama`, `phoenix`.
-- Uptime Kuma monitors `https://app.bidabida.example/health` every minute.
+## 6. Application stack
 
-### 3.10 Deploy and rollback
+| Layer | Choice | Notes |
+|---|---|---|
+| Language | Python 3.12 | Slim image |
+| API | FastAPI + Uvicorn | One worker |
+| Validation | Pydantic + pydantic-settings | Typed boundaries |
+| UI | Gradio mounted on FastAPI, or simple HTML/Alpine.js | Avoid a separate Chainlit process on 1 GB |
+| Embeddings | `fastembed` + `BAAI/bge-small-en-v1.5` | English-only, ~133 MB, ONNX |
+| Vector search | LanceDB embedded or NumPy cosine + BM25 | No Qdrant |
+| Reranker | Small cross-encoder or skip | Skip on 1 GB if RAM is tight |
+| PDF | pypdf, pypdfium2, pdfplumber | No PyMuPDF |
+| OCR | Tesseract `eng` or RapidOCR (ONNX) | On demand |
+| Cache | diskcache/SQLite | No Valkey |
+| Database | SQLite | No Postgres |
+| Auth | No accounts for the MVP; anonymous signed session + rate limits | Optional `fastapi-users` later |
+| Telemetry | OpenTelemetry SDK + `langsmith` SDK/OTel | LangSmith primary |
+| Logging | structlog JSON | No PII |
 
-```bash
-# deploy
-cd /opt/bidabida
-git pull --ff-only
-docker compose pull
-docker compose up -d --build
-docker compose ps
-docker compose logs -f --tail=200
+## 7. Observability and evals: LangSmith primary
 
-# rollback
-git checkout <last-good-tag>
-docker compose up -d --build
-```
+- **LangSmith** is hosted: zero server RAM, but the free tier is capped and retention may be short. Export evidence to the repo.
+- **OpenTelemetry** is the common instrumentation layer. The app can switch to Arize Phoenix by changing the exporter endpoint.
+- **Spans:** `extract_document`, `check_eligibility`, `check_deadline`, `check_documents`, `check_budget_capacity`, `check_tender_compliance`, `lookup_rules`, `synthesize_report`, `guardrail_check`, `longcat_chat`, `deepseek_chat`.
+- **Attributes:** `model.provider`, `model.name`, `prompt.variant`, `tool.name`, `retrieval.hits`, `citation.ids`, `tokens.in`, `tokens.out`, `cost`, `latency_ms`, `status`, `fallback.used`, `fallback.reason`.
+- **Golden dataset:** 24 RAG questions, 20 scenarios, 3 prompt variants, baseline, before/after, failure case, fallback scenarios, abuse/injection scenarios.
+- **Store:** `evals/` as CSV/JSON/YAML. Import into LangSmith, run evals, export to `evals/results/`.
+- **Proof:** LangSmith screenshots, exported JSON/CSV, repo tables, and the demo video.
+- **Optional Phoenix:** run on a laptop, a separate small instance, or eval-only. Never on the 1 GB server.
+- **Logs:** Docker `json-file` with `max-size`/`max-file`; no PII.
+- **Uptime:** external free monitor or a cron healthcheck.
 
-### 3.11 Cost estimate
+## 8. Golden dataset
 
-| Item | Estimate |
+| File | Contents |
 |---|---|
-| Alibaba Simple Application Server (4 vCPU/8 GB, Singapore) | ~$10–20/mo (verify current pricing) |
-| Domain | ~$10–15/yr |
-| Alibaba OSS backups | <$1/mo |
-| Model API | $0 (local open-source model) |
-| **Total** | **~$10–20/mo** |
+| `evals/rag_golden.csv` | 24 questions, reference answers, gold citations, expected behavior |
+| `evals/scenarios.csv` | 20 scenarios, inputs, expected behavior, tools, metric |
+| `evals/prompt_variants.yaml` | A/B/C prompts and test inputs |
+| `evals/baseline_results.csv` | Baseline vs BidaBida results |
+| `evals/after_results.csv` | Targeted improvement before/after |
+| `evals/failure_case.md` | Trace, root cause, fix, after, limitation |
+| `evals/results/` | LangSmith exports, screenshots, tables |
 
-## 4. Eval and observability design
+- **English-only.** Replace the Filipino scenario with an English edge case (for example, a joint venture or a late bid).
+- Add fallback scenarios S26–S28 and abuse/injection scenarios S21–S25, T1–T6.
+- Import the dataset into LangSmith; export results to the repo.
 
-### 4.1 Arize Phoenix
+## 9. Prompt variants (English-only)
 
-- Run Phoenix as a Docker service on the same server.
-- The app exports OTLP traces to Phoenix on port 4318 (HTTP).
-- Use the Phoenix Python SDK to log datasets, experiments, and evaluators.
-- Store the golden RAG set and agent scenarios as Phoenix datasets.
-- Run prompt variants as Phoenix experiments; compare faithfulness, citation accuracy, and safety.
-- Keep the Phoenix UI behind basic auth or an SSH tunnel.
+- **A — structured JSON-first, strict citation.** The default candidate.
+- **B — conversational, plain-language.** Readable, but less strict.
+- **C — concise audit-first.** Short verdict + matrix + citations, no narrative.
 
-### 4.2 Ragas
+Compare all three on the same 20 scenarios; select the default on measured accuracy, citation faithfulness, safety, and latency.
 
-- Run Ragas as a batch job after each retrieval change.
-- Metrics: faithfulness, answer relevancy, context precision, context recall.
-- Use the local Qwen2.5 model as the judge; do not use a proprietary API.
-- Store results in `evals/results/<date>/ragas.csv` and import into Phoenix.
+## 10. Token abuse and injection protection
 
-### 4.3 Promptfoo
-
-- Use Promptfoo for the required prompt-variant comparison (A/B/C).
-- Store the prompt variants in `app/prompts/` and the test inputs in `evals/promptfoo/`.
-- Custom graders check citation IDs, JSON validity, and the disclaimer.
-- Store the comparison table in `evals/results/<date>/prompt_variants.md`.
-
-### 4.4 DeepEval
-
-- Use DeepEval for custom metrics: eligibility verdict accuracy, unsafe-advice rate, refusal accuracy.
-- Run it as a batch job with the local judge model.
-- Store results in `evals/results/<date>/deepeval.json`.
-
-### 4.5 OpenTelemetry
-
-- Instrument every tool call, retrieval, and model call with a span.
-- Add attributes: `tool.name`, `retrieval.hits`, `model.name`, `prompt.variant`, `latency_ms`, `status`.
-- Never add document text, PII, or secrets to span attributes.
-
-### 4.6 SigNoz or Grafana
-
-- **Light:** skip SigNoz; use Phoenix for LLM traces and Docker logs for app logs.
-- **Full:** deploy SigNoz via its official Docker Compose; point the OTel Collector at it. Or deploy Grafana + Prometheus + Loki + Tempo.
-- Do not run both SigNoz and Grafana unless the server has 16 GB RAM.
-
-### 4.7 Uptime Kuma
-
-- Monitor `/health` every minute.
-- Add a status page at `https://status.bidabida.example` (optional).
-- Alert via email or a webhook.
-
-### 4.8 Data flow
-
-```
-App (OTel SDK) --> OTLP --> Phoenix (traces, evals)
-App (structlog) --> Loki --> Grafana (logs, optional)
-Host --> node_exporter --> Prometheus --> Grafana (metrics, optional)
-App /health --> Uptime Kuma (uptime)
-Eval jobs --> CSV/JSON --> Phoenix datasets/experiments
-```
-
-### 4.9 What to record
-
-| Field | Why |
+| Layer | Control |
 |---|---|
-| `trace_id`, `span_id` | Correlate a request across tools and model calls. |
-| `prompt.variant` | Compare A/B/C. |
-| `model.name`, `model.quantization` | Track quality and latency. |
-| `tool.name`, `tool.status` | Measure tool accuracy and failures. |
-| `retrieval.hits`, `citation.ids` | Measure citation faithfulness. |
-| `latency_ms`, `token_count` | Track cost and performance. |
-| `verdict`, `check.status` | Evaluate the report. |
-| `error.type` | Debug failures. |
+| Identity | Anonymous signed session; optional account later |
+| Rate limits | `slowapi` + `limits`; 429 with `Retry-After` |
+| Quotas | Per-request, daily, monthly token caps |
+| Input limits | 10 MB, 50 pages, 20k tokens per request |
+| Concurrency | One model call at a time; timeout 120s |
+| Caching | Document hash → extraction; query → retrieval |
+| Budget guard | Estimate tokens before the model call |
+| Injection | Treat the document as data; classifier; two-model isolation |
+| Tool allowlist | The planner selects tools; the model cannot call arbitrary functions |
+| Output validation | Citations, disclaimer, canary, PII, unsafe advice |
+| API keys | Hashed, scoped, revocable; never logged |
+| Sessions | HttpOnly/Secure/SameSite, CSRF, rotate, revoke |
+| Logging | No document text, no PII; 30-day retention |
 
-No document text, no PII, no secrets.
+**Two-model isolation:** the extractor sees the document; the synthesizer sees only the validated JSON and retrieved passages. This limits the blast radius of prompt injection.
 
-### 4.10 Eval cadence
+## 11. Security
 
-- After every prompt change.
-- After every tool or retriever change.
-- Before every demo.
-- Store results by date: `evals/results/YYYY-MM-DD/`.
-- Keep the baseline table and the after table.
+- Caddy TLS; UFW; fail2ban; Alibaba security group.
+- Non-root containers; read-only root; drop capabilities; `no-new-privileges`.
+- Secrets in `.env`; no keys in images or Git.
+- Trivy, gitleaks, pip-audit.
+- Rate limits; PII redaction; no document storage.
+- Prompt-injection defense; output validation.
+- LongCat and DeepSeek keys stay server-side; never in the client or logs.
 
-## 5. Build order (Week 23)
+## 12. Build order (Week 23)
 
 | Day | Work | Output |
 |---|---|---|
-| 1 | Scaffold repo; install Docker; run Qdrant, Ollama, Phoenix locally. | `docker compose up` works; Phoenix UI loads. |
-| 2 | Ingest the rule corpus; build BM25 + BGE-M3 + Qdrant; test retrieval. | Retrieval hits with citations. |
-| 3 | Implement the six tools; unit tests. | Typed tool results. |
-| 4 | Implement extraction with Qwen2.5; JSON schema; confidence. | Structured extraction. |
-| 5 | Implement the planner, memory, guardrails. | End-to-end flow. |
-| 6 | Build Chainlit UI; report rendering. | Usable UI. |
-| 7 | Instrument OTel; export to Phoenix. | Traces visible in Phoenix. |
-| 8 | Build the 24-question golden set and 20 scenarios. | Eval datasets. |
-| 9 | Run Ragas, Promptfoo, DeepEval; baseline vs BidaBida. | Results tables. |
-| 10 | Targeted improvement; failure case. | Before/after evidence. |
-| 11 | Docker Compose + Caddy; deploy to Alibaba. | Public URL. |
-| 12 | Uptime Kuma; backups; monitoring. | Operational stack. |
-| 13 | Documentation; demo video. | Final evidence. |
-| 14 | Final review; submission. | Complete repo. |
+| 1 | Scaffold; Docker; app + Caddy; LangSmith; LongCat/DeepSeek router | App responds; traces in LangSmith |
+| 2 | Rule corpus; fastembed + LanceDB/NumPy; retrieval | Retrieval hits with citations |
+| 3 | Six tools; unit tests | Typed tool results |
+| 4 | Extraction with LongCat; JSON schema; fallback | Structured extraction; fallback works |
+| 5 | Planner, memory, guardrails | End-to-end flow |
+| 6 | UI; report rendering | Usable UI |
+| 7 | OTel → LangSmith; trace review | Traces visible |
+| 8 | Golden dataset: 24 questions, 20 scenarios | Eval datasets |
+| 9 | Ragas/DeepEval/Promptfoo; baseline vs BidaBida | Results tables |
+| 10 | Targeted improvement; failure case; fallback eval | Before/after evidence |
+| 11 | Deploy to Alibaba 1 GB; Caddy; health | Public HTTPS URL |
+| 12 | Backups; monitoring; abuse/injection tests | Operational stack |
+| 13 | Documentation; demo video | Final evidence |
+| 14 | Final review; submission | Complete repo |
 
-### 5.1 Definition of done
+## 13. Definition of done
 
-- [ ] `docker compose up` starts the app, Qdrant, Ollama, Phoenix, Caddy, and Uptime Kuma.
+- [ ] `docker compose up` starts the app and Caddy on the Alibaba 1 GB server.
 - [ ] All six tools have unit tests and pass.
 - [ ] RAG returns citations for every flag.
 - [ ] The planner handles missing information and tool failure.
-- [ ] Guardrails fire on prompt injection, unsafe requests, and PII.
-- [ ] Phoenix shows traces for a real request.
-- [ ] Ragas, Promptfoo, and DeepEval results are stored.
+- [ ] LongCat is primary; DeepSeek fallback works on timeout, invalid JSON, and token limit.
+- [ ] LangSmith shows traces and eval results; the golden dataset and exports are in the repo.
+- [ ] Token abuse and prompt injection scenarios pass.
 - [ ] The app is reachable over HTTPS.
-- [ ] Uptime Kuma checks `/health`.
-- [ ] Backups are configured and tested.
+- [ ] Backups and uptime checks are configured.
 - [ ] README and documentation are updated.
-- [ ] The demo video shows a guardrail firing and a graceful failure.
+- [ ] The demo video shows a guardrail firing, a fallback, and a graceful failure.
 
-## 6. Coding conventions
+## 14. Coding conventions
 
-- Python 3.12; type hints on every public function; Pydantic models at the boundaries.
+- Python 3.12; type hints on public functions; Pydantic at the boundaries.
 - One tool per file; small functions; no network calls inside a tool.
-- Config via `pydantic-settings`; no hard-coded model names, paths, or thresholds.
+- Config via `pydantic-settings`; no hard-coded keys, model names, or thresholds.
 - `structlog` JSON logs; no PII; no document text.
-- OTel span per tool, retrieval, and model call.
-- `pytest` + `pytest-asyncio`; tests never call the network; use fixtures and mocks.
-- `ruff` for lint/format; `mypy` for type checking; `pre-commit` hooks.
+- OTel span per tool, retrieval, and model call; LangSmith export.
+- `pytest` + `pytest-asyncio`; tests never call the network.
+- `ruff` for lint/format; `mypy` for types; `pre-commit` hooks.
 - Conventional commits; `main` branch; PRs for changes; no force push.
-- Pin dependencies in `requirements.txt` with hashes where possible.
+- Pin dependencies in `requirements.txt`.
 
-## 7. Security and responsible AI
+## 15. Do not do
 
-- **Prompt injection:** treat documents as data; injection classifier; restricted mode; log the event.
-- **PII:** redact before logging; no document text in traces; session-only storage.
-- **Rate limiting:** SlowAPI or Caddy; limit per IP and per session.
-- **Secrets:** environment variables; Docker secrets; no Git.
-- **Dependency scanning:** `pip-audit`, Trivy, Syft, gitleaks in CI.
-- **Container security:** non-root user; read-only filesystem; drop capabilities; pin image tags.
-- **Network:** UFW; Alibaba security group; fail2ban; SSH keys only.
-- **Model:** local open-source model; no proprietary API; no data sent to a third party.
-
-## 8. Do not do
-
-- Do not use OpenAI, Anthropic, Google, Cohere, or any proprietary SDK/API.
-- Do not use Langfuse Cloud, Phoenix Cloud, or any hosted eval/observability service.
-- Do not use Redis (RSALv2/SSPL); use Valkey or diskcache.
-- Do not use PyMuPDF (AGPL/commercial); use pypdfium2, pypdf, pdfplumber.
-- Do not use Grafana/Loki inside the app process; run them as separate services.
-- Do not commit `.env`, model weights, tokens, or PII.
+- Do not use Oracle Cloud, Vercel, or Supabase.
+- Do not run a local LLM on the 1 GB server.
+- Do not run Phoenix or Qdrant on the 1 GB server.
+- Do not use PyTorch or `sentence-transformers`; use `fastembed`/ONNX.
+- Do not use PyMuPDF; use pypdf/pypdfium2/pdfplumber.
+- Do not use Redis; use diskcache.
+- Do not commit `.env`, API keys, or PII.
+- Do not invent evaluation results.
 - Do not modify `requirements/`.
-- Do not add real agency names to synthetic violations.
-- Do not claim eval results that were not run.
-- Do not deploy without the user's domain, DNS, and approval.
+- Do not deploy without the user's approval.
 
-## 9. Open questions for the user
+## 16. Open questions
 
-1. **Server size:** 2 vCPU/4 GB, 4 vCPU/8 GB, or 8 vCPU/16 GB?
-2. **GPU:** CPU-only, or a separate GPU instance for the LLM?
-3. **Model:** Qwen2.5-7B-Instruct (Apache 2.0) or Phi-4-mini-Instruct (MIT)?
-4. **Observability:** Phoenix only, or Phoenix + SigNoz/Grafana?
-5. **Domain:** do you have a domain for `app.` and `phoenix.`?
-6. **Region:** Singapore or Hong Kong?
-7. **Backups:** Alibaba OSS, or local volumes only?
-8. **CI/CD:** GitHub Actions, or manual `git pull` + `docker compose up`?
-9. **Data:** which pilot agency and which 20–40 TORs?
-10. **License:** MIT is chosen; confirm it is acceptable for the AIM submission.
+1. **Domain:** do you have one, or should we use a free DDNS/nip.io hostname?
+2. **Alibaba region:** Singapore or another?
+3. **LongCat:** exact model, context length, rate limits, and price?
+4. **DeepSeek:** exact model name and context length?
+5. **LangSmith:** free-tier caps and retention; do we need a paid plan?
+6. **Golden dataset:** can a second reader review the 24 questions and 20 scenarios?
+7. **Accounts:** confirm no accounts for the MVP.
+8. **Backups:** Alibaba OSS or local snapshots?
+9. **Uptime:** external free monitor or a cron healthcheck?
+10. **CI:** GitHub Actions or manual deploy?
 
-## 10. References
+## 17. References
 
-- Arize Phoenix: https://docs.arize.com/phoenix
-- Ragas: https://docs.ragas.io
-- Promptfoo: https://promptfoo.dev
-- DeepEval: https://deepeval.confident-ai.com
-- OpenTelemetry: https://opentelemetry.io
-- SigNoz: https://signoz.io/docs
-- Uptime Kuma: https://github.com/louislam/uptime-kuma
-- Caddy: https://caddyserver.com/docs
-- Ollama: https://ollama.com
-- vLLM: https://docs.vllm.ai
-- Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- Qdrant: https://qdrant.tech/documentation
-- PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
-- Docling: https://github.com/DS4SD/docling
-- BGE-M3: https://huggingface.co/BAAI/bge-m3
-- Valkey: https://valkey.io
 - Alibaba Cloud Simple Application Server: https://www.alibabacloud.com/product/swas
-- rclone: https://rclone.org
-- restic: https://restic.net
+- LongCat: https://longcat.chat/ (verify the API docs)
+- DeepSeek API: https://api-docs.deepseek.com/
+- LangSmith: https://docs.smith.langchain.com/
+- Arize Phoenix: https://docs.arize.com/phoenix
+- OpenTelemetry: https://opentelemetry.io/
+- fastembed: https://github.com/Qdrant/fastembed
+- LanceDB: https://lancedb.github.io/lancedb/
+- Tesseract: https://github.com/tesseract-ocr/tesseract
+- RapidOCR: https://github.com/RapidAI/RapidOCR
+- Ragas: https://docs.ragas.io/
+- DeepEval: https://deepeval.confident-ai.com/
+- TruLens: https://www.trulens.org/
+- Promptfoo: https://promptfoo.dev/
+- Caddy: https://caddyserver.com/docs
+- Gradio: https://www.gradio.app/
+- FastAPI: https://fastapi.tiangolo.com/
+- SQLite: https://sqlite.org/
+- diskcache: https://grantjenks.com/docs/diskcache/
+- UptimeRobot: https://uptimerobot.com/
+- rclone: https://rclone.org/
+- restic: https://restic.net/

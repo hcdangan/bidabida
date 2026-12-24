@@ -12,16 +12,17 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.12-blue.svg" alt="Python 3.12">
   <img src="https://img.shields.io/badge/FastAPI-0.115+-009688.svg" alt="FastAPI">
-  <img src="https://img.shields.io/badge/status-design%20baseline-blueviolet.svg" alt="Status: design baseline">
+  <img src="https://img.shields.io/badge/host-Alibaba%20SAS%201GB-orange.svg" alt="Host: Alibaba SAS 1GB">
+  <img src="https://img.shields.io/badge/status-design%20baseline%20v2.0-blueviolet.svg" alt="Status: design baseline v2.0">
 </p>
 
 ---
 
 ## Status
 
-**Design baseline complete. Build and evaluation in progress (Week 23–24).**
+**Design baseline v2.0 complete. Build and evaluation in progress (Week 23–24).**
 
-This repository currently contains the capstone project documentation: the problem framing, architecture, tool specifications, data plan, prompt variants, evaluation plan, responsible-AI design, deployment plan, and rubric alignment. The application, evaluation results, and demo video will be added as they are completed.
+This repository contains the capstone project documentation, the architecture figure, the build guide, and the golden-dataset plan. The application, evaluation results, and demo video will be added as they are completed.
 
 ## The problem
 
@@ -31,7 +32,7 @@ A general-purpose chat model can summarise a bidding document. It cannot reliabl
 
 ## The solution
 
-BidaBida reads a bidding document, Terms of Reference, or PhilGEPS posting; extracts the eligibility, documentary, deadline, and budget requirements; checks them against Republic Act No. 9184 and its IRR, the relevant GPPB and PhilGEPS issuances, and the supplier's own profile; and returns a cited bid-readiness report in English with a Filipino plain-language summary.
+BidaBida reads a bidding document, Terms of Reference, or PhilGEPS posting; extracts the eligibility, documentary, deadline, and budget requirements; checks them against Republic Act No. 9184 and its IRR, the relevant GPPB and PhilGEPS issuances, and the supplier's own profile; and returns a cited bid-readiness report in English.
 
 The report states:
 
@@ -67,48 +68,67 @@ Each check returns **pass / flag / needs-info / unverifiable**, a short reason, 
 - **Session memory** — supplier profile and corrections with a TTL and an explicit reset; no durable PII.
 - **Multimodal intake** — text, PDF, and screenshot extraction with confidence and source snippets.
 - **Clarification, refusal, escalation** — ask for missing fields, refuse unsafe or out-of-scope requests, and escalate legal or protest questions.
+- **Model fallback** — LongCat is primary; DeepSeek takes over on timeout, rate limit, invalid JSON, empty output, token exhaustion, or budget exhaustion.
 
 ## Architecture
 
 ![BidaBida end-to-end architecture](docs/architecture/bidabida_architecture.png)
 
-The request enters through a FastAPI layer, is planned by a small state machine, and is processed by an LLM for extraction and synthesis. The deterministic tool layer performs the checks. RAG supplies rule citations. Session memory holds the profile. Guardrails and tracing wrap every layer.
+The request enters through Caddy, is planned by a small state machine, and is processed by a model router that tries LongCat first and DeepSeek on failure. The deterministic tool layer performs the checks. Retrieval supplies rule citations. `fastembed` and LanceDB/NumPy provide embeddings and vector search. SQLite and diskcache provide persistence and caching. OpenTelemetry sends traces and eval results to LangSmith.
 
-## Evaluation plan
+## Model layer
 
-- **Golden RAG set:** 24 questions with reference answers and gold citations across advertisement, eligibility, BAC, evaluation methods, securities, prohibited acts, protests, and e-procurement.
-- **Agent scenarios:** 20 scripted cases covering eligible and ineligible suppliers, missing information, holiday deadlines, non-compliant tenders, capacity mismatches, tool failure, unsafe requests, and bilingual output.
-- **Baseline:** a general-purpose model given the same documents and profile but no tools.
-- **Prompt variants:** three variants — JSON-first, conversational, and bilingual report-first — compared on the same inputs.
-- **Targeted improvement:** deterministic deadline arithmetic with the official holiday calendar, measured before and after.
-- **Failure case:** an OCR misread of a PCAB level, traced from extraction to verdict, with the fix and the remaining limitation.
+| Provider | Role | Why |
+|---|---|---|
+| **LongCat** | Primary | Already subscribed; OpenAI-compatible; fast and cheap |
+| **DeepSeek** | Fallback | Already subscribed; takes over on failure or token exhaustion |
 
-Measured results will be added to `evals/results/` as the build and evaluation are completed. No result in the documentation is invented.
+The router retries the primary once, then falls back on timeout, HTTP 429/5xx, invalid JSON, empty output, context/token limit, budget exhaustion, or content filter. If both fail, the app returns a graceful error or a document-only report. Every call records `model.provider`, `model.name`, `fallback.used`, `fallback.reason`, tokens, cost, and latency.
+
+## Observability and evaluation
+
+- **LangSmith** is the primary telemetry and eval platform. It is hosted, so it uses zero server RAM; the free tier is capped and retention may be short, so results are exported to the repository.
+- **OpenTelemetry** is the common instrumentation layer. The app can switch to **Arize Phoenix** by changing the exporter endpoint; Phoenix is optional and should run on a laptop or eval-only, not on the 1 GB server.
+- **Golden dataset:** 24 RAG questions, 20 agent scenarios, 3 prompt variants, baseline, before/after improvement, failure case, fallback scenarios, and abuse/injection scenarios.
+- **Evals:** Ragas, DeepEval, TruLens, and Promptfoo, run on demand and exported to `evals/results/`.
+- **Proof:** LangSmith screenshots, exported JSON/CSV, repository tables, and the demo video.
+
+## Deployment
+
+- **Host:** Alibaba Cloud Simple Application Server, 2 vCPU / 1 GiB / 30 GiB, Singapore, ~$9.9/year (verify current price).
+- **Containers:** Docker Compose with two services — `app` (FastAPI + Gradio/simple UI) and `caddy` (TLS/reverse proxy).
+- **No local LLM, no Phoenix, no Qdrant, no separate worker/embedder, no Valkey/Postgres/Uptime Kuma on the 1 GB server.**
+- **English-only** output; no Filipino summary in the MVP.
+- **Free public URL:** a domain you own, or a free DDNS/nip.io hostname; Caddy obtains Let's Encrypt.
+- **Backups:** Alibaba OSS or local volume snapshots via rclone/restic.
+- **Uptime:** external free monitor or a cron healthcheck.
 
 ## Repository structure
 
 ```
 bidabida/
-├─ app/                    # FastAPI, planner, tools, RAG, prompts, report, guardrails
+├─ app/                    # FastAPI, model router, tools, RAG, prompts, report, guardrails
 ├─ data/                   # dated snapshots, rule corpus, fixtures
-├─ evals/                  # golden RAG set, scenarios, judge prompt, results
+├─ evals/                  # golden dataset, scenarios, LangSmith exports, results
 ├─ docs/                   # project documentation, architecture, runbook
 ├─ tests/                  # unit tests for tools, schemas, and guardrails
 ├─ Dockerfile
 ├─ docker-compose.yml
 ├─ requirements.txt
 ├─ .env.example
+├─ AGENTS.md
 ├─ README.md
 └─ LICENSE
 ```
 
-The `app/`, `data/`, `evals/`, and `tests/` directories will be populated during the Week 23 build. The current commit contains the documentation, the architecture figure, and this README.
+The `app/`, `data/`, `evals/`, and `tests/` directories will be populated during the Week 23 build. The current commit contains the documentation, the architecture figure, the build guide, and this README.
 
 ## Documentation
 
-- **[BidaBida Project Documentation (Word)](BidaBida_Project_Documentation_v1.0.docx)** — the full capstone project documentation: problem, scope, architecture, tools, data, prompts, evaluation, responsible AI, deployment, rubric alignment, timeline, risks, and references.
-- **[PDF preview](docs/preview/BidaBida_Project_Documentation.pdf)** — a rendered copy of the same document.
+- **[BidaBida Capstone Project Documentation v2.0 (Word)](BidaBida_Capstone_Project_Documentation_v2.0.docx)** — the full capstone documentation: problem, scope, architecture, tools, data, prompts, evaluation, responsible AI, deployment, rubric alignment, timeline, risks, and references.
+- **[PDF preview](docs/preview/BidaBida_Capstone_Project_Documentation_v2.0.pdf)** — a rendered copy of the same document.
 - **[Architecture figure](docs/architecture/bidabida_architecture.png)** — the end-to-end diagram used in the documentation.
+- **[AGENTS.md](AGENTS.md)** — the build guide: final architecture, 1 GB constraints, model router, LangSmith, golden dataset, and coding rules.
 
 ## Responsible AI
 
@@ -116,14 +136,24 @@ The `app/`, `data/`, `evals/`, and `tests/` directories will be populated during
 - **No guarantee.** The report states findings and uncertainty; it never says a bid or a tender is "safe" or "legal."
 - **Cite or stay silent.** Every claim is tied to a retrieved passage; if the corpus has no passage, the report says so.
 - **Minimise data.** Only business data is collected; no personal data; session-only memory; no durable document store.
-- **Fail honestly.** Missing information, unreadable documents, and tool failures are reported, not hidden.
+- **Fail honestly.** Missing information, unreadable documents, provider failures, and tool failures are reported, not hidden.
 - **Human oversight.** The supplier confirms the extracted facts and the profile before the checks run.
+- **Token abuse and injection protection.** Anonymous sessions, rate limits, quotas, budget guards, a prompt-injection classifier, two-model isolation, and output validation.
 
-## License
+## License and proprietary exceptions
 
 This project is licensed under the **MIT License** — see [LICENSE](LICENSE).
 
-The MIT License covers the original code and documentation in this repository. It does **not** cover third-party content, including public bidding documents, legal texts, or the Asian Institute of Management logo. The AIM logo is a trademark of the Asian Institute of Management and is used here for identification of the capstone submission only; it is not licensed under the MIT License.
+The MIT License covers the original code and documentation. It does **not** cover third-party content, including public bidding documents, legal texts, or the Asian Institute of Management logo. The AIM logo is a trademark of the Asian Institute of Management and is used here for identification of the capstone submission only; it is not licensed under the MIT License.
+
+The application stack is open-source, with explicit proprietary exceptions:
+
+- **LongCat API** — primary model provider (existing subscription).
+- **DeepSeek API** — fallback model provider (existing subscription).
+- **LangSmith** — hosted telemetry and eval platform (free tier; proprietary).
+- **Alibaba Cloud** — hosting (Simple Application Server).
+
+These exceptions are documented in `AGENTS.md` and the project documentation.
 
 ## Acknowledgments
 
