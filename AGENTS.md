@@ -1,6 +1,6 @@
 # AGENTS.md — BidaBida Build Guide
 
-> **Read this before writing any code.** This is the operating manual for the BidaBida capstone build. It fixes the final architecture, the 1 GB Alibaba deployment, the LongCat primary / DeepSeek fallback model layer, the LangSmith telemetry and eval stack, and the rules that keep the project reproducible and compliant.
+> **Read this before writing any code.** This is the operating manual for the BidaBida capstone build. It fixes the final architecture, the 2 GB Alibaba deployment, the LongCat primary / DeepSeek fallback model layer, the LangSmith telemetry and eval stack, and the rules that keep the project reproducible and compliant.
 
 ## 0. Project snapshot
 
@@ -11,7 +11,7 @@
 - **Status:** design baseline v2.0; build in progress.
 - **License:** MIT (see `LICENSE`). The AIM logo and third-party content are excluded.
 - **Language:** English-only. No Filipino summary in the MVP.
-- **Host:** Alibaba Cloud Simple Application Server, 2 vCPU / 1 GiB / 30 GiB, Singapore, ~$9.9/year (verify current price).
+- **Host:** Alibaba Cloud ECS General-purpose, 2 vCPU / 2 GiB / 40 GiB, Singapore, ~$8/month (verify current price).
 - **Models:** LongCat API primary; DeepSeek API fallback. Both subscriptions are already held.
 - **Observability/evals:** LangSmith (hosted) primary; Arize Phoenix optional on a laptop or eval-only.
 
@@ -30,7 +30,7 @@ Golden dataset/evals → LangSmith + evals/results/
 ```
 
 - All components run in Docker containers; the host runs Docker and OS-level security.
-- No local LLM, no Phoenix on the server, no Qdrant, no separate worker/embedder, no Valkey/Postgres/Uptime Kuma.
+- No local LLM, no Qdrant, no separate worker/embedder, no Valkey/Postgres/Uptime Kuma. Phoenix is optional on the 2 GB server.
 - English-only; no Filipino summary.
 
 ## 2. Non-negotiable constraints
@@ -42,23 +42,23 @@ Golden dataset/evals → LangSmith + evals/results/
 5. **Advisory only.** The app never bids, pays, submits, or contacts the BAC.
 6. **Do not modify `requirements/`.** It contains copyrighted AIM documents.
 7. **Do not deploy without approval.** The server is shared infrastructure; deploy only after the user confirms the domain, DNS, and server size.
-8. **Keep the MVP narrow.** Six checks, one document family, English-only, 1 GB.
-9. **Avoid spending.** The only hosting cost is Alibaba SAS ~$9.9/year. LongCat and DeepSeek are existing subscriptions. LangSmith free tier is $0. No other costs.
+8. **Keep the MVP narrow.** Six checks, one document family, English-only, 2 GB.
+9. **Avoid spending.** The only hosting cost is Alibaba ECS ~$8/month. LongCat and DeepSeek are existing subscriptions. LangSmith free tier is $0. No other costs.
 
 ## 3. Hosting: Alibaba Cloud Simple Application Server
 
 | Item | Value |
 |---|---|
-| Shape | 2 vCPU, 1 GiB RAM, 30 GiB system disk |
+| Shape | 2 vCPU, 2 GiB RAM, 40 GiB ESSD |
 | Bandwidth | 200 Mbit/s |
-| OS | Alibaba Cloud Linux (Docker-compatible) |
+| OS | Ubuntu 26.04 LTS (Docker-compatible) |
 | Region | Singapore (verify availability) |
-| Cost | ~$9.9/year (verify current price) |
+| Cost | ~$8/month (verify current price) |
 | Runtime | Docker Engine + Compose v2 |
 | Reverse proxy | Caddy + Let's Encrypt |
 | Firewall | UFW + Alibaba security group: 22 (your IP), 80, 443 |
 | Swap | 1–2 GB; `vm.swappiness=10` |
-| Disk | 30 GiB; avoid PyTorch; use ONNX; log rotation |
+| Disk | 40 GiB; avoid PyTorch; use ONNX; log rotation |
 | Backups | Alibaba OSS or local volume snapshots via rclone/restic; test restore |
 | Uptime | External free monitor (UptimeRobot/Better Stack) or a cron healthcheck |
 | CI | GitHub Actions free for the public repo; or manual deploy |
@@ -66,7 +66,7 @@ Golden dataset/evals → LangSmith + evals/results/
 
 **Do not use Oracle Cloud, Vercel, or Supabase.** The user has ruled them out.
 
-## 4. Docker topology (1 GB)
+## 4. Docker topology (2 GB)
 
 ```yaml
 services:
@@ -104,10 +104,10 @@ networks:
     internal: true
 ```
 
-- **No Phoenix, Qdrant, worker, embedder, Valkey, Postgres, or Uptime Kuma on the 1 GB server.**
+- **No local LLM, Qdrant, separate worker/embedder, Valkey, or Postgres on the 2 GB server. Phoenix is optional on the 2 GB server, but LangSmith remains primary.**
 - The app is **one process** (FastAPI + Gradio/simple UI); `uvicorn --workers 1`.
 - OCR and extraction run **on demand**, with concurrency 1.
-- Optional `phoenix` profile for eval-only or a laptop; never on the 1 GB server.
+- Optional `phoenix` profile for eval-only or a laptop; optional on the 2 GB server.
 
 ## 5. Model layer: LongCat primary, DeepSeek fallback
 
@@ -147,10 +147,10 @@ DEEPSEEK_MODEL=...
 | Language | Python 3.12 | Slim image |
 | API | FastAPI + Uvicorn | One worker |
 | Validation | Pydantic + pydantic-settings | Typed boundaries |
-| UI | Gradio mounted on FastAPI, or simple HTML/Alpine.js | Avoid a separate Chainlit process on 1 GB |
+| UI | Gradio mounted on FastAPI, or simple HTML/Alpine.js | Avoid a separate Chainlit process; keep the app to one process |
 | Embeddings | `fastembed` + `BAAI/bge-small-en-v1.5` | English-only, ~133 MB, ONNX |
 | Vector search | LanceDB embedded or NumPy cosine + BM25 | No Qdrant |
-| Reranker | Small cross-encoder or skip | Skip on 1 GB if RAM is tight |
+| Reranker | Small cross-encoder or skip | Skip if RAM is tight; 2 GB gives headroom |
 | PDF | pypdf, pypdfium2, pdfplumber | No PyMuPDF |
 | OCR | Tesseract `eng` or RapidOCR (ONNX) | On demand |
 | Cache | diskcache/SQLite | No Valkey |
@@ -168,7 +168,7 @@ DEEPSEEK_MODEL=...
 - **Golden dataset:** 24 RAG questions, 20 scenarios, 3 prompt variants, baseline, before/after, failure case, fallback scenarios, abuse/injection scenarios.
 - **Store:** `evals/` as CSV/JSON/YAML. Import into LangSmith, run evals, export to `evals/results/`.
 - **Proof:** LangSmith screenshots, exported JSON/CSV, repo tables, and the demo video.
-- **Optional Phoenix:** run on a laptop, a separate small instance, or eval-only. Never on the 1 GB server.
+- **Optional Phoenix:** run on a laptop, a separate small instance, or eval-only; optional on the 2 GB server. LangSmith remains primary.
 - **Logs:** Docker `json-file` with `max-size`/`max-file`; no PII.
 - **Uptime:** external free monitor or a cron healthcheck.
 
@@ -240,14 +240,14 @@ Compare all three on the same 20 scenarios; select the default on measured accur
 | 8 | Golden dataset: 24 questions, 20 scenarios | Eval datasets |
 | 9 | Ragas/DeepEval/Promptfoo; baseline vs BidaBida | Results tables |
 | 10 | Targeted improvement; failure case; fallback eval | Before/after evidence |
-| 11 | Deploy to Alibaba 1 GB; Caddy; health | Public HTTPS URL |
+| 11 | Deploy to Alibaba 2 GB; Caddy; health | Public HTTPS URL |
 | 12 | Backups; monitoring; abuse/injection tests | Operational stack |
 | 13 | Documentation; demo video | Final evidence |
 | 14 | Final review; submission | Complete repo |
 
 ## 13. Definition of done
 
-- [ ] `docker compose up` starts the app and Caddy on the Alibaba 1 GB server.
+- [ ] `docker compose up` starts the app and Caddy on the Alibaba 2 GB server.
 - [ ] All six tools have unit tests and pass.
 - [ ] RAG returns citations for every flag.
 - [ ] The planner handles missing information and tool failure.
@@ -274,8 +274,8 @@ Compare all three on the same 20 scenarios; select the default on measured accur
 ## 15. Do not do
 
 - Do not use Oracle Cloud, Vercel, or Supabase.
-- Do not run a local LLM on the 1 GB server.
-- Do not run Phoenix or Qdrant on the 1 GB server.
+- Do not run a local LLM on the 2 GB server.
+- Do not run Qdrant on the 2 GB server; Phoenix is optional.
 - Do not use PyTorch or `sentence-transformers`; use `fastembed`/ONNX.
 - Do not use PyMuPDF; use pypdf/pypdfium2/pdfplumber.
 - Do not use Redis; use diskcache.

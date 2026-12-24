@@ -12,7 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.12-blue.svg" alt="Python 3.12">
   <img src="https://img.shields.io/badge/FastAPI-0.115+-009688.svg" alt="FastAPI">
-  <img src="https://img.shields.io/badge/host-Alibaba%20SAS%201GB-orange.svg" alt="Host: Alibaba SAS 1GB">
+  <img src="https://img.shields.io/badge/host-Alibaba%20ECS%202GB-orange.svg" alt="Host: Alibaba SAS 1GB">
   <img src="https://img.shields.io/badge/status-design%20baseline%20v2.0-blueviolet.svg" alt="Status: design baseline v2.0">
 </p>
 
@@ -88,16 +88,16 @@ The router retries the primary once, then falls back on timeout, HTTP 429/5xx, i
 ## Observability and evaluation
 
 - **LangSmith** is the primary telemetry and eval platform. It is hosted, so it uses zero server RAM; the free tier is capped and retention may be short, so results are exported to the repository.
-- **OpenTelemetry** is the common instrumentation layer. The app can switch to **Arize Phoenix** by changing the exporter endpoint; Phoenix is optional and should run on a laptop or eval-only, not on the 1 GB server.
+- **OpenTelemetry** is the common instrumentation layer. The app can switch to **Arize Phoenix** by changing the exporter endpoint; Phoenix is optional and should run on a laptop or eval-only, not required on the 2 GB server; LangSmith remains primary.
 - **Golden dataset:** 24 RAG questions, 20 agent scenarios, 3 prompt variants, baseline, before/after improvement, failure case, fallback scenarios, and abuse/injection scenarios.
 - **Evals:** Ragas, DeepEval, TruLens, and Promptfoo, run on demand and exported to `evals/results/`.
 - **Proof:** LangSmith screenshots, exported JSON/CSV, repository tables, and the demo video.
 
 ## Deployment
 
-- **Host:** Alibaba Cloud Simple Application Server, 2 vCPU / 1 GiB / 30 GiB, Singapore, ~$9.9/year (verify current price).
+- **Host:** Alibaba Cloud ECS General-purpose, 2 vCPU / 2 GB / 40 GB ESSD, Singapore, ~$8/month (verify current price).
 - **Containers:** Docker Compose with two services — `app` (FastAPI + Gradio/simple UI) and `caddy` (TLS/reverse proxy).
-- **No local LLM, no Phoenix, no Qdrant, no separate worker/embedder, no Valkey/Postgres/Uptime Kuma on the 1 GB server.**
+- **No local LLM or Qdrant. Phoenix is optional on the 2 GB server; LangSmith remains primary. No separate worker/embedder, Valkey, Postgres, or Uptime Kuma.**
 - **English-only** output; no Filipino summary in the MVP.
 - **Free public URL:** a domain you own, or a free DDNS/nip.io hostname; Caddy obtains Let's Encrypt.
 - **Backups:** Alibaba OSS or local volume snapshots via rclone/restic.
@@ -128,7 +128,7 @@ The `app/`, `data/`, `evals/`, and `tests/` directories will be populated during
 - **[BidaBida Capstone Project Documentation v2.0 (Word)](BidaBida_Capstone_Project_Documentation_v2.0.docx)** — the full capstone documentation: problem, scope, architecture, tools, data, prompts, evaluation, responsible AI, deployment, rubric alignment, timeline, risks, and references.
 - **[PDF preview](docs/preview/BidaBida_Capstone_Project_Documentation_v2.0.pdf)** — a rendered copy of the same document.
 - **[Architecture figure](docs/architecture/bidabida_architecture.png)** — the end-to-end diagram used in the documentation.
-- **[AGENTS.md](AGENTS.md)** — the build guide: final architecture, 1 GB constraints, model router, LangSmith, golden dataset, and coding rules.
+- **[AGENTS.md](AGENTS.md)** — the build guide: final architecture, 2 GB constraints, model router, LangSmith, golden dataset, and coding rules.
 
 ## Responsible AI
 
