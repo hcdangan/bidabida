@@ -45,7 +45,7 @@ Golden dataset/evals → LangSmith + evals/results/
 8. **Keep the MVP narrow.** Six checks, one document family, English-only, 2 GB.
 9. **Avoid spending.** The only hosting cost is Alibaba ECS ~$8/month. LongCat and DeepSeek are existing subscriptions. LangSmith free tier is $0. No other costs.
 
-## 3. Hosting: Alibaba Cloud Simple Application Server
+## 3. Hosting: Alibaba Cloud ECS General-purpose
 
 | Item | Value |
 |---|---|
@@ -299,7 +299,7 @@ Compare all three on the same 20 scenarios; select the default on measured accur
 
 ## 17. References
 
-- Alibaba Cloud Simple Application Server: https://www.alibabacloud.com/product/swas
+- Alibaba Cloud ECS General-purpose: https://www.alibabacloud.com/product/ecs (verify the current product page)
 - LongCat: https://longcat.chat/ (verify the API docs)
 - DeepSeek API: https://api-docs.deepseek.com/
 - LangSmith: https://docs.smith.langchain.com/

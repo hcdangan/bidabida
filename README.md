@@ -12,7 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.12-blue.svg" alt="Python 3.12">
   <img src="https://img.shields.io/badge/FastAPI-0.115+-009688.svg" alt="FastAPI">
-  <img src="https://img.shields.io/badge/host-Alibaba%20ECS%202GB-orange.svg" alt="Host: Alibaba SAS 1GB">
+  <img src="https://img.shields.io/badge/host-Alibaba%20ECS%202GB-orange.svg" alt="Host: Alibaba ECS 2GB">
   <img src="https://img.shields.io/badge/status-design%20baseline%20v2.0-blueviolet.svg" alt="Status: design baseline v2.0">
 </p>
 
@@ -151,7 +151,7 @@ The application stack is open-source, with explicit proprietary exceptions:
 - **LongCat API** — primary model provider (existing subscription).
 - **DeepSeek API** — fallback model provider (existing subscription).
 - **LangSmith** — hosted telemetry and eval platform (free tier; proprietary).
-- **Alibaba Cloud** — hosting (Simple Application Server).
+- **Alibaba Cloud** — hosting (ECS General-purpose).
 
 These exceptions are documented in `AGENTS.md` and the project documentation.
 
