@@ -129,6 +129,7 @@ The `app/`, `data/`, `evals/`, and `tests/` directories will be populated during
 - **[PDF preview](docs/preview/BidaBida_Capstone_Project_Documentation_v2.0.pdf)** — a rendered copy of the same document.
 - **[Architecture figure](docs/architecture/bidabida_architecture.png)** — the end-to-end diagram used in the documentation.
 - **[AGENTS.md](AGENTS.md)** — the build guide: final architecture, 2 GB constraints, model router, LangSmith, golden dataset, and coding rules.
+- **[HANDOVER.md](HANDOVER.md)** — current state, next actions, open questions, and session log for a new agent or session.
 
 ## Responsible AI
 
