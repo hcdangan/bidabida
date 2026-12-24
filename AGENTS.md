@@ -62,9 +62,12 @@ Golden dataset/evals → LangSmith + evals/results/
 | Backups | Alibaba OSS or local volume snapshots via rclone/restic; test restore |
 | Uptime | External free monitor (UptimeRobot/Better Stack) or a cron healthcheck |
 | CI | GitHub Actions free for the public repo; or manual deploy |
+| Access | SSH alias `alibaba-swas`; user `root`; port 22; key `~/.ssh/alibaba_swas` |
 | Domain | A domain you own, or a free DDNS/nip.io hostname; Caddy obtains Let's Encrypt |
 
 **Do not use Oracle Cloud, Vercel, or Supabase.** The user has ruled them out.
+
+**Deployment access:** The server is an Alibaba Cloud Simple Application Server (SWAS), not an ECS instance. The Workbench CLI does **not** support SWAS. Use standard SSH with the `alibaba-swas` alias. The private key is `~/.ssh/alibaba_swas`; never commit it. See `docs/runbook.md` for the full procedure.
 
 ## 4. Docker topology (2 GB)
 
@@ -283,6 +286,7 @@ Compare all three on the same 20 scenarios; select the default on measured accur
 - Do not invent evaluation results.
 - Do not modify `requirements/`.
 - Do not deploy without the user's approval.
+- Do not use the Workbench CLI for SWAS; use standard SSH.
 
 ## 16. Open questions
 

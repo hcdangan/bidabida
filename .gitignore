@@ -15,3 +15,9 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+
+# SSH keys
+*.pem
+*.key
+id_*
+!*.pub
