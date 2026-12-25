@@ -126,8 +126,8 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           version: ${{ env.UV_VERSION }}
-      - run: uv pip compile pyproject.toml --extra ui --python-version 3.12 --generate-hashes -o /tmp/requirements.lock
-      - run: diff -u requirements.lock /tmp/requirements.lock
+      - run: uv pip compile pyproject.toml --extra ui --python-version 3.12 --universal --generate-hashes -o requirements.lock
+      - run: git diff --exit-code requirements.lock
 
   secrets:
     name: secrets
@@ -192,7 +192,7 @@ jobs:
           image: bidabida:ci
           output-file: bidabida.syft.json
       - name: Trivy scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: bidabida:ci
           format: json
