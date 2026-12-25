@@ -1,0 +1,3 @@
+id,category,question,reference_answer,gold_citation,expected_behavior
+Q01,Advertisement,"What is the minimum advertisement period for open competitive bidding, and how is it counted?","<reference answer>","RA 9184/IRR (verify section)","State the period, the counting rule, and the citation."
+Q02,Eligibility,"What must a supplier submit to prove eligibility?","<reference answer>","RA 9184/IRR (verify section)","List the eligibility documents and the citation."

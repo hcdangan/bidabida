@@ -21,3 +21,26 @@ Thumbs.db
 *.key
 id_*
 !*.pub
+
+# Test/tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Local data
+data/cache/
+data/bidabida.sqlite3
+data/snapshots/*
+!data/snapshots/.gitkeep
+!data/snapshots/README.md
+data/rules/*
+!data/rules/.gitkeep
+!data/rules/README.md
+data/fixtures/*
+!data/fixtures/.gitkeep
+!data/fixtures/README.md

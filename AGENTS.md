@@ -33,6 +33,10 @@ Golden dataset/evals → LangSmith + evals/results/
 - No local LLM, no Qdrant, no separate worker/embedder, no Valkey/Postgres/Uptime Kuma. Phoenix is optional on the 2 GB server.
 - English-only; no Filipino summary.
 
+### 1.1 Scaffold status
+
+The repository is scaffolded: FastAPI app factory, config, logging, telemetry, API routes, agent, models, tools, RAG, prompts, schemas, report, guardrails, optional Gradio UI, Docker Compose (app + Caddy), tests, and eval templates. The app starts and `/health` returns 200. The tools, RAG, planner, model router, guardrails, report builder, and golden dataset are stubs (`NotImplementedError`). The server is not prepared: Docker is not installed. Next: implement the tools/RAG/planner, then the golden dataset and evals.
+
 ## 2. Non-negotiable constraints
 
 1. **Open-source application components.** The explicit proprietary exceptions are: LongCat API, DeepSeek API, LangSmith, and Alibaba Cloud hosting. Document them in the README and the documentation.

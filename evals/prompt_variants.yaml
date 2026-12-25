@@ -1,0 +1,13 @@
+variants:
+  - id: A
+    name: json_first
+    description: Structured JSON-first, strict citation.
+    prompt_file: app/prompts/variants/a_json_first.md
+  - id: B
+    name: conversational
+    description: Conversational, plain-language.
+    prompt_file: app/prompts/variants/b_conversational.md
+  - id: C
+    name: concise_audit
+    description: Concise audit-first.
+    prompt_file: app/prompts/variants/c_concise_audit.md

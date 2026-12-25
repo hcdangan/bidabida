@@ -20,9 +20,9 @@
 
 ## Status
 
-**Design baseline v2.0 complete. Build and evaluation in progress (Week 23–24).**
+**Design baseline v2.0 + scaffold. App logic, golden dataset, and evaluation results are not implemented yet.**
 
-This repository contains the capstone project documentation, the architecture figure, the build guide, and the golden-dataset plan. The application, evaluation results, and demo video will be added as they are completed.
+The repository contains the capstone documentation, the architecture figure, the build guide, the deployment runbook, and a runnable scaffold (FastAPI + Docker Compose + Caddy + tests + eval templates). The app starts and `/health` returns 200; the analysis pipeline, tools, RAG, planner, and golden dataset are stubs.
 
 ## The problem
 
@@ -103,25 +103,58 @@ The router retries the primary once, then falls back on timeout, HTTP 429/5xx, i
 - **Backups:** Alibaba OSS or local volume snapshots via rclone/restic.
 - **Uptime:** external free monitor or a cron healthcheck.
 
+## Repository scaffold
+
+```bash
+cp .env.example .env
+make install
+make dev
+# open http://127.0.0.1:8000/docs
+```
+
+Or with Docker:
+
+```bash
+docker compose up -d --build
+```
+
+The scaffold includes a FastAPI app factory, config, logging, telemetry, API routes, agent, model providers, six tool stubs, RAG stubs, prompts, schemas, report builder, guardrails, an optional Gradio UI, tests, and eval templates. The tools, RAG, planner, model router, guardrails, report builder, and golden dataset raise `NotImplementedError` until they are implemented.
+
 ## Repository structure
 
 ```
 bidabida/
-├─ app/                    # FastAPI, model router, tools, RAG, prompts, report, guardrails
-├─ data/                   # dated snapshots, rule corpus, fixtures
-├─ evals/                  # golden dataset, scenarios, LangSmith exports, results
-├─ docs/                   # project documentation, architecture, runbook
-├─ tests/                  # unit tests for tools, schemas, and guardrails
+├─ app/
+│  ├─ api/                 # routes, deps
+│  ├─ agent/               # planner, memory, router, fallback
+│  ├─ models/              # LongCat/DeepSeek providers
+│  ├─ tools/               # six tools (stubs)
+│  ├─ rag/                 # embeddings, store, retriever, ingest
+│  ├─ prompts/             # extraction, synthesis, guardrail, variants
+│  ├─ schemas/             # document, profile, checks, report
+│  ├─ report/              # report builder
+│  ├─ guardrails/          # input, injection, PII, output, rate limit, quotas
+│  ├─ ui/                  # optional Gradio UI
+│  ├─ templates/           # index.html
+│  └─ main.py              # FastAPI app factory
+├─ data/                   # snapshots, rules, fixtures (templates)
+├─ evals/                  # golden dataset templates, judge prompt, eval entrypoints
+├─ tests/                  # health, schema, tool, guardrail tests
+├─ docs/                   # runbook, decisions, architecture, preview
+├─ scripts/                # dev, test, lint, deploy, healthcheck
 ├─ Dockerfile
 ├─ docker-compose.yml
+├─ Caddyfile
+├─ pyproject.toml
 ├─ requirements.txt
+├─ requirements-dev.txt
 ├─ .env.example
+├─ Makefile
 ├─ AGENTS.md
+├─ HANDOVER.md
 ├─ README.md
 └─ LICENSE
 ```
-
-The `app/`, `data/`, `evals/`, and `tests/` directories will be populated during the Week 23 build. The current commit contains the documentation, the architecture figure, the build guide, and this README.
 
 ## Documentation
 

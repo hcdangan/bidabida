@@ -1,0 +1,2 @@
+# Runtime dependencies. pyproject.toml is the source of truth.
+-e .[ui]

@@ -1,0 +1,23 @@
+# Replace app.bidabida.example with your domain or a free DDNS/nip.io hostname.
+app.bidabida.example {
+	encode gzip zstd
+
+	request_body {
+		max_size 10MB
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy geolocation=(), microphone=(), camera=()
+		-Server
+	}
+
+	reverse_proxy app:8000
+
+	log {
+		output stdout
+		format console
+	}
+}

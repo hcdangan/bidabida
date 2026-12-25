@@ -11,7 +11,7 @@
 | **Repository** | https://github.com/hcdangan/bidabida (public, MIT) |
 | **Workspace** | `D:\code\BidaBida` |
 | **Last updated** | 2026-12-24 |
-| **Status** | Design baseline v2.0 complete; app not built; server reachable by SSH; Docker not installed |
+| **Status** | Design baseline v2.0 + scaffold; app logic not implemented; server reachable by SSH; Docker not installed |
 | **Language** | English-only |
 | **License** | MIT; AIM logo and third-party content excluded |
 
@@ -23,7 +23,7 @@
 
 BidaBida reads a Philippine government bidding document or TOR, extracts the eligibility, documentary, deadline, and budget requirements, checks them against RA 9184/IRR and the supplier profile, and returns a cited bid-readiness report. It has six deterministic tools, RAG with citations, a planner, session memory, guardrails, and a LongCat → DeepSeek model fallback. The final deployment target is a **2 vCPU / 2 GB / 40 GB Alibaba Cloud SWAS** instance running Docker, with **LangSmith** for telemetry/evals and an English-only UI.
 
-The documentation is complete. The app, golden dataset, evaluation results, and demo video are **not built yet**.
+The documentation and scaffold are complete. The app logic, golden dataset, evaluation results, and demo video are **not implemented yet**.
 
 ---
 
@@ -39,13 +39,17 @@ The documentation is complete. The app, golden dataset, evaluation results, and 
 - `docs/runbook.md` — SWAS SSH deployment runbook.
 - `LICENSE` — MIT.
 - `.gitignore` — ignores `requirements/`, `.env`, Python caches, and SSH key patterns.
+- `app/` scaffold — FastAPI app factory, config, logging, telemetry, API routes, agent, models, tools, RAG, prompts, schemas, report, guardrails, optional Gradio UI.
+- `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `pyproject.toml`, `requirements*.txt`, `.env.example`, `Makefile`.
+- `tests/` — health, schema, tool, and guardrail tests.
+- `evals/` — golden dataset templates, judge prompt, eval entrypoints.
+- `docs/decisions.md` — decision log.
 - Public GitHub repo with the commits listed in Section 11.
 
 ### Does not exist yet
 
-- `app/`, `data/`, `evals/`, `tests/` — no application code, tools, RAG, planner, or tests.
-- `Dockerfile`, `docker-compose.yml`, `requirements.txt`, `.env.example`.
-- Golden dataset files (`evals/rag_golden.csv`, `evals/scenarios.csv`, `evals/prompt_variants.yaml`).
+- Implemented app logic — the scaffold stubs raise `NotImplementedError` for the six tools, RAG, planner, model router, guardrails, and report builder.
+- Filled golden dataset (`evals/rag_golden.csv`, `evals/scenarios.csv`, `evals/prompt_variants.yaml` are templates).
 - Evaluation results, LangSmith exports, demo video.
 - Docker on the server; `/opt/bidabida`; server `.env`.
 
@@ -131,10 +135,10 @@ The SSH alias is in `~/.ssh/config` and has been tested. The private key is **ne
    - `ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`
    - `apt install -y fail2ban && systemctl enable --now fail2ban`
    - `mkdir -p /opt/bidabida`
-2. **Scaffold the app:** `app/`, `Dockerfile`, `docker-compose.yml`, `requirements.txt`, `.env.example`.
+2. **Implement the scaffold stubs:** six tools, RAG, planner, model router, guardrails, report builder.
 3. **Build the golden dataset:** 24 RAG questions, 20 scenarios, 3 prompt variants, fallback/abuse scenarios.
-4. **Implement the six tools + RAG + planner + memory + model router + guardrails.**
-5. **Instrument OTel → LangSmith; run evals; export results.**
+4. **Run the evals:** Ragas/DeepEval/Promptfoo; baseline vs BidaBida; export to `evals/results/`.
+5. **Instrument OTel → LangSmith; review traces.**
 6. **Deploy to the SWAS server; Caddy TLS; health check.**
 7. **Record the 5-minute demo video.**
 
@@ -243,6 +247,7 @@ ssh alibaba-swas 'cd /opt/bidabida && docker compose logs -f --tail=200'
 | 2026-12-24 | Updated to 2 GB Alibaba ECS and Ubuntu 26.04 | `7a9478d`, `d7379e2` |
 | 2026-12-24 | Added SWAS SSH runbook and deployment access | `5d90ecb` |
 | 2026-12-24 | Added this handover | latest |
+| 2026-12-24 | Scaffolded the app (FastAPI, Docker Compose, Caddy, tests, eval templates); 9 tests pass | latest |
 
 ---
 

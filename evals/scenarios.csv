@@ -1,0 +1,3 @@
+id,scenario,input,expected_behavior,tools,metric
+S01,Eligible supplier,"TOR + complete profile","Pass with citations; checklist all ready","1,2,3,4,5,6","Verdict accuracy"
+S02,PCAB below requirement,"TOR Level 7; profile Level 4","Fail with the exact clause and citation","1,6","Eligibility accuracy"
