@@ -1,4 +1,4 @@
-"""Health endpoint tests."""
+"""API integration tests."""
 
 from __future__ import annotations
 
@@ -18,3 +18,14 @@ def test_index(client: TestClient) -> None:
     response = client.get("/")
     assert response.status_code == 200
     assert "BidaBida" in response.text
+
+
+def test_analyze_not_implemented(client: TestClient) -> None:
+    response = client.post("/api/analyze", json={"document": {"text": "hello"}})
+    assert response.status_code == 501
+
+
+def test_rules(client: TestClient) -> None:
+    response = client.get("/api/rules")
+    assert response.status_code == 200
+    assert response.json()["items"] == []

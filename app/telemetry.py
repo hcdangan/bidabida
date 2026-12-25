@@ -5,15 +5,26 @@ from __future__ import annotations
 import os
 
 from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 
 from app.config import Settings
 from app.logging import get_logger
 
 logger = get_logger(__name__)
 _initialized = False
+
+
+def _parse_headers(value: str | None) -> dict[str, str] | None:
+    if not value:
+        return None
+    headers: dict[str, str] = {}
+    for item in value.split(","):
+        if "=" in item:
+            key, val = item.split("=", 1)
+            headers[key.strip()] = val.strip()
+    return headers
 
 
 def init_telemetry(settings: Settings) -> None:
@@ -31,7 +42,7 @@ def init_telemetry(settings: Settings) -> None:
         provider = TracerProvider()
         exporter = OTLPSpanExporter(
             endpoint=settings.otel_exporter_otlp_endpoint,
-            headers=settings.otel_exporter_otlp_headers,
+            headers=_parse_headers(settings.otel_exporter_otlp_headers),
         )
         provider.add_span_processor(BatchSpanProcessor(exporter))
         trace.set_tracer_provider(provider)
@@ -42,6 +53,6 @@ def init_telemetry(settings: Settings) -> None:
     _initialized = True
 
 
-def get_tracer(name: str):
+def get_tracer(name: str) -> trace.Tracer:
     """Return an OpenTelemetry tracer."""
     return trace.get_tracer(name)

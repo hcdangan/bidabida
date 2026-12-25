@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
 
-def build_app():
-    import gradio as gr
+
+def build_app() -> Any:
+    import gradio as gr  # type: ignore[import-not-found]
 
     def placeholder(document: str, question: str) -> str:
         return "Scaffold only — the analysis pipeline is not implemented."

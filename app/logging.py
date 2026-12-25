@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from typing import Any
 
 import structlog
 
@@ -34,6 +35,6 @@ def setup_logging(level: str = "INFO") -> None:
     )
 
 
-def get_logger(name: str):
+def get_logger(name: str) -> Any:
     """Return a structlog logger."""
     return structlog.get_logger(name)

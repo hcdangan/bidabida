@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -15,7 +16,7 @@ class TenderInput(BaseModel):
     deadline: date | None = None
     evaluation_criteria_disclosed: bool | None = None
     bac_composition: str | None = None
-    eligibility_requirements: list[dict] = []
+    eligibility_requirements: list[dict[str, Any]] = []
     bid_security_rules: str | None = None
 
 

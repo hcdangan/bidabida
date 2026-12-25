@@ -10,7 +10,7 @@ router = APIRouter(tags=["analyze"])
 
 
 @router.post("/analyze")
-async def analyze(payload: AnalyzeRequest) -> dict:
+async def analyze(payload: AnalyzeRequest) -> None:
     """Placeholder for the bid-readiness analysis flow."""
     raise HTTPException(
         status_code=501,

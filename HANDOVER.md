@@ -11,7 +11,7 @@
 | **Repository** | https://github.com/hcdangan/bidabida (public, MIT) |
 | **Workspace** | `D:\code\BidaBida` |
 | **Last updated** | 2026-12-24 |
-| **Status** | Design baseline v2.0 + scaffold; app logic not implemented; server reachable by SSH; Docker not installed |
+| **Status** | Design baseline v2.0 + scaffold + CI gates; app logic not implemented; server Docker not installed |
 | **Language** | English-only |
 | **License** | MIT; AIM logo and third-party content excluded |
 
@@ -120,6 +120,8 @@ The SSH alias is in `~/.ssh/config` and has been tested. The private key is **ne
 - [x] SSH alias and key; server reachable.
 - [x] Server OS confirmed: Ubuntu 26.04.1 LTS.
 - [x] 2 GB plan and Ubuntu 26.04 reflected in the docs.
+- [x] Application scaffold (FastAPI, Docker Compose, Caddy, tests, eval templates).
+- [x] CI gates and branch-protection tooling.
 
 ---
 
@@ -141,6 +143,7 @@ The SSH alias is in `~/.ssh/config` and has been tested. The private key is **ne
 5. **Instrument OTel → LangSmith; review traces.**
 6. **Deploy to the SWAS server; Caddy TLS; health check.**
 7. **Record the 5-minute demo video.**
+8. **Apply branch protection** with `scripts/apply-branch-protection.sh` after a green CI run.
 
 ### Build order (14 days)
 
@@ -248,6 +251,7 @@ ssh alibaba-swas 'cd /opt/bidabida && docker compose logs -f --tail=200'
 | 2026-12-24 | Added SWAS SSH runbook and deployment access | `5d90ecb` |
 | 2026-12-24 | Added this handover | latest |
 | 2026-12-24 | Scaffolded the app (FastAPI, Docker Compose, Caddy, tests, eval templates); 9 tests pass | latest |
+| 2026-12-24 | Added CI gates, layered tests, spec verifier, secret scan, reproducible lock, branch-protection tooling | latest |
 
 ---
 

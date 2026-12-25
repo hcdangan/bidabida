@@ -13,3 +13,4 @@
 | 2026-12-24 | MIT license | Apache-2.0, GPL, source-available | Permissive; standard for a capstone | Proprietary exceptions documented; AIM logo excluded |
 | 2026-12-24 | Golden dataset: 24 RAG questions, 20 scenarios | Ad-hoc testing | Objective evaluation; rubric requirement | Fill and review before the final run |
 | 2026-12-24 | Token abuse and injection protections | None | Rubric bonus and safety | Rate limits, quotas, budget guard, classifier, two-model isolation |
+| 2026-12-24 | CI gates: lint, format, types, layered tests, spec verifier, lock, secrets, Docker build | Manual testing only | Catch contract drift and supply-chain issues early | GitHub Actions required checks; branch protection script |

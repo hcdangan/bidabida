@@ -1,4 +1,4 @@
-"""Tool stubs tests."""
+"""Tool stub tests."""
 
 from __future__ import annotations
 

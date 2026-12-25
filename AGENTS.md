@@ -37,6 +37,10 @@ Golden dataset/evals → LangSmith + evals/results/
 
 The repository is scaffolded: FastAPI app factory, config, logging, telemetry, API routes, agent, models, tools, RAG, prompts, schemas, report, guardrails, optional Gradio UI, Docker Compose (app + Caddy), tests, and eval templates. The app starts and `/health` returns 200. The tools, RAG, planner, model router, guardrails, report builder, and golden dataset are stubs (`NotImplementedError`). The server is not prepared: Docker is not installed. Next: implement the tools/RAG/planner, then the golden dataset and evals.
 
+### 1.2 CI gates
+
+GitHub Actions runs `lint`, `format`, `types`, `unit`, `integration`, `e2e`, `spec`, `lock`, `secrets`, and `build` on every push and pull request. The `spec` gate runs `scripts/verify_spec.py` and checks the plan/contract, not just tests. `spec-strict` and `security` are non-blocking until the project is complete. Branch protection is documented in `docs/branch-protection.md`; apply it with `scripts/apply-branch-protection.sh`.
+
 ## 2. Non-negotiable constraints
 
 1. **Open-source application components.** The explicit proprietary exceptions are: LongCat API, DeepSeek API, LangSmith, and Alibaba Cloud hosting. Document them in the README and the documentation.
@@ -265,6 +269,8 @@ Compare all three on the same 20 scenarios; select the default on measured accur
 - [ ] Backups and uptime checks are configured.
 - [ ] README and documentation are updated.
 - [ ] The demo video shows a guardrail firing, a fallback, and a graceful failure.
+- [ ] CI gates green: lint, format, types, unit, integration, e2e, spec, lock, secrets, build.
+- [ ] Branch protection applied from `docs/branch-protection.md`.
 
 ## 14. Coding conventions
 
@@ -290,6 +296,7 @@ Compare all three on the same 20 scenarios; select the default on measured accur
 - Do not invent evaluation results.
 - Do not modify `requirements/`.
 - Do not deploy without the user's approval.
+- Do not merge with a red CI gate or a failing spec verifier.
 - Do not use the Workbench CLI for SWAS; use standard SSH.
 
 ## 16. Open questions

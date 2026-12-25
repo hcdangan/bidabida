@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 
 from app.config import Settings, get_settings
@@ -10,7 +12,7 @@ router = APIRouter(tags=["health"])
 
 
 @router.get("/health")
-async def health(settings: Settings = Depends(get_settings)) -> dict:
+async def health(settings: Annotated[Settings, Depends(get_settings)]) -> dict[str, object]:
     """Return service health and configuration presence."""
     checks = {
         "longcat": "configured" if settings.longcat_api_key else "missing",

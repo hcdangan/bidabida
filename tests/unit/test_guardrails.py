@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.guardrails.input_validation import validate_upload
 from app.guardrails.injection import InjectionClassifier
+from app.guardrails.input_validation import validate_upload
 from app.guardrails.pii import redact
 from app.guardrails.rate_limit import RateLimiter
 

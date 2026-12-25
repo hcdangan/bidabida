@@ -8,6 +8,6 @@ router = APIRouter(tags=["rules"])
 
 
 @router.get("/rules")
-async def list_rules() -> dict:
+async def list_rules() -> dict[str, object]:
     """Return an empty rule list until the corpus is loaded."""
     return {"items": [], "note": "Rule corpus not loaded in the scaffold."}

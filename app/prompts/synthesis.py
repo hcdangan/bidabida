@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 SYNTHESIS_SYSTEM_PROMPT = """You are BidaBida, a bid-readiness assistant.
 Write an English report from the structured tool results and retrieved passages.
 Use only the citations returned by the retriever. Do not invent a citation.
@@ -10,7 +12,9 @@ End with the disclaimer: "BidaBida is a decision-support tool. It is not legal a
 """
 
 
-def build_synthesis_messages(results: dict, passages: list[dict]) -> list[dict[str, str]]:
+def build_synthesis_messages(
+    results: dict[str, Any], passages: list[dict[str, Any]]
+) -> list[dict[str, str]]:
     return [
         {"role": "system", "content": SYNTHESIS_SYSTEM_PROMPT},
         {

@@ -120,6 +120,25 @@ docker compose up -d --build
 
 The scaffold includes a FastAPI app factory, config, logging, telemetry, API routes, agent, model providers, six tool stubs, RAG stubs, prompts, schemas, report builder, guardrails, an optional Gradio UI, tests, and eval templates. The tools, RAG, planner, model router, guardrails, report builder, and golden dataset raise `NotImplementedError` until they are implemented.
 
+## CI gates
+
+GitHub Actions runs on every push and pull request:
+
+| Gate | What it checks |
+|---|---|
+| `lint` | Ruff lint rules |
+| `format` | Ruff formatting |
+| `types` | Mypy type checking |
+| `unit` | Fast unit tests (30s timeout) |
+| `integration` | API and SQLite tests (60s timeout) |
+| `e2e` | Live server health/index/API checks (120s timeout) |
+| `spec` | Plan/contract verifier (`scripts/verify_spec.py`) |
+| `lock` | Reproducible `requirements.lock` |
+| `secrets` | Secret/private-key scan |
+| `build` | Docker build, `/health`, non-root user, SBOM/Trivy |
+
+`spec-strict` and `security` are non-blocking until the golden dataset, tool implementations, eval results, and demo video are complete. Branch protection is documented in [`docs/branch-protection.md`](docs/branch-protection.md) and applied with `scripts/apply-branch-protection.sh`.
+
 ## Repository structure
 
 ```
@@ -139,15 +158,18 @@ bidabida/
 │  └─ main.py              # FastAPI app factory
 ├─ data/                   # snapshots, rules, fixtures (templates)
 ├─ evals/                  # golden dataset templates, judge prompt, eval entrypoints
-├─ tests/                  # health, schema, tool, guardrail tests
-├─ docs/                   # runbook, decisions, architecture, preview
-├─ scripts/                # dev, test, lint, deploy, healthcheck
+├─ tests/                  # unit, integration, e2e tests
+├─ docs/                   # runbook, decisions, branch protection, architecture, preview
+├─ scripts/                # dev, test, lint, deploy, spec, secrets, branch protection
+├─ .github/workflows/ci.yml
 ├─ Dockerfile
 ├─ docker-compose.yml
 ├─ Caddyfile
 ├─ pyproject.toml
 ├─ requirements.txt
 ├─ requirements-dev.txt
+├─ requirements-core.txt
+├─ requirements.lock
 ├─ .env.example
 ├─ Makefile
 ├─ AGENTS.md

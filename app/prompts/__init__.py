@@ -6,9 +6,9 @@ from app.prompts.synthesis import SYNTHESIS_SYSTEM_PROMPT, build_synthesis_messa
 
 __all__ = [
     "EXTRACTION_SYSTEM_PROMPT",
-    "SYNTHESIS_SYSTEM_PROMPT",
     "GUARDRAIL_SYSTEM_PROMPT",
+    "SYNTHESIS_SYSTEM_PROMPT",
     "build_extraction_messages",
-    "build_synthesis_messages",
     "build_guardrail_messages",
+    "build_synthesis_messages",
 ]

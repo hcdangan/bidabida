@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.models.base import ModelError, ModelProvider, ModelResponse
+from app.models.base import ModelProvider, ModelResponse
 
 
 class ModelUnavailable(RuntimeError):
@@ -36,7 +36,7 @@ class ModelRouter:
                     max_tokens=max_tokens,
                     temperature=temperature,
                 )
-            except Exception as exc:  # noqa: BLE001 - fallback must catch provider errors
+            except Exception as exc:
                 last_error = exc
 
         try:
@@ -46,7 +46,7 @@ class ModelRouter:
                 max_tokens=max_tokens,
                 temperature=temperature,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise ModelUnavailable(
                 f"primary and fallback failed: {type(last_error).__name__}: {last_error}; "
                 f"{type(exc).__name__}: {exc}"

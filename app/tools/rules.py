@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 from app.schemas.checks import CheckResult
@@ -11,7 +13,7 @@ from app.tools.base import BaseTool
 class RulesInput(BaseModel):
     query: str
     top_k: int = Field(default=5, ge=1, le=20)
-    filters: dict | None = None
+    filters: dict[str, Any] | None = None
 
 
 class RulesTool(BaseTool):

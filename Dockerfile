@@ -7,9 +7,11 @@ WORKDIR /build
 RUN apt-get update \
  && apt-get install -y --no-install-recommends gcc g++ libffi-dev \
  && rm -rf /var/lib/apt/lists/*
+COPY requirements.lock ./
+RUN pip install --prefix=/install --require-hashes -r requirements.lock
 COPY pyproject.toml README.md ./
 COPY app ./app
-RUN pip install --prefix=/install ".[ui]"
+RUN pip install --prefix=/install --no-deps .
 
 FROM python:3.12-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \

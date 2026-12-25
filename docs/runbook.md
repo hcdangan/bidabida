@@ -77,6 +77,8 @@ ssh alibaba-swas
 
 cd /opt/bidabida
 git clone https://github.com/hcdangan/bidabida.git .
+chown -R root:root .
+chown -R 1000:1000 data
 cp .env.example .env
 # Edit .env and add the LongCat, DeepSeek, and LangSmith keys
 nano .env

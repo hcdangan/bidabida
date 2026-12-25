@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -20,7 +21,7 @@ INDEX_PATH = Path(__file__).with_name("templates") / "index.html"
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     if settings.is_production and settings.secret_key.get_secret_value() == "dev-only-change-me":
         raise RuntimeError("SECRET_KEY must be changed in production")

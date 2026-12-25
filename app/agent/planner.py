@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
+from typing import Any
 
 
-class PlanState(str, Enum):
+class PlanState(StrEnum):
     INTAKE = "intake"
     EXTRACT = "extract"
     CONFIRM = "confirm"
@@ -22,5 +23,5 @@ class PlanState(str, Enum):
 class Planner:
     """Deterministic state machine for the bid-readiness workflow."""
 
-    def next_state(self, state: PlanState, context: dict) -> PlanState:
+    def next_state(self, state: PlanState, context: dict[str, Any]) -> PlanState:
         raise NotImplementedError("Planner is not implemented in the scaffold.")
