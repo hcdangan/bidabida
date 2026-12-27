@@ -5,7 +5,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: bidabida:app:local
+    image: bidabida:app
     env_file:
       - .env
     environment:
