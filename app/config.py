@@ -22,7 +22,9 @@ class Settings(BaseSettings):
 
     app_name: str = "BidaBida"
     app_version: str = "0.1.0"
-    env: Literal["development", "staging", "production"] = "development"
+    env: Literal["development", "staging", "production"] = Field(
+        default="development", validation_alias="APP_ENV"
+    )
     log_level: str = "INFO"
     secret_key: SecretStr = Field(default_factory=lambda: SecretStr("dev-only-change-me"))
     cors_origins: Annotated[list[str], NoDecode] = Field(
