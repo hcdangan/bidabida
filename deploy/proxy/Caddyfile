@@ -1,5 +1,7 @@
-# Replace app.bidabida.example with your domain or a free DDNS/nip.io hostname.
-app.bidabida.example {
+# Shared reverse proxy for all projects on this server.
+# Add one block per project. Do not remove the BidaBida block.
+
+bida.47.236.85.46.nip.io {
 	encode gzip zstd
 
 	request_body {
@@ -14,10 +16,15 @@ app.bidabida.example {
 		-Server
 	}
 
-	reverse_proxy app:8000
+	reverse_proxy bidabida-app:8000
 
 	log {
 		output stdout
 		format console
 	}
 }
+
+# Example for another project:
+# project2.47.236.85.46.nip.io {
+#     reverse_proxy project2-app:3000
+# }

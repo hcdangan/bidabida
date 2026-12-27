@@ -13,8 +13,10 @@ services:
       HF_HOME: /app/data/cache/huggingface
       FASTEMBED_CACHE_PATH: /app/data/cache/fastembed
     networks:
-      - frontend
-      - backend
+      proxy:
+        aliases:
+          - bidabida-app
+      backend:
     mem_limit: 1g
     cpus: 1.5
     pids_limit: 256
@@ -38,37 +40,8 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  caddy:
-    image: caddy:2.8
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    networks:
-      - frontend
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    mem_limit: 128m
-    cpus: 0.25
-    pids_limit: 128
-    security_opt:
-      - no-new-privileges:true
-    logging:
-      driver: json-file
-      options:
-        max-size: "5m"
-        max-file: "2"
-    depends_on:
-      app:
-        condition: service_healthy
-
-volumes:
-  caddy_data:
-  caddy_config:
-
 networks:
-  frontend:
+  proxy:
+    external: true
   backend:
     internal: true

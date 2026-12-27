@@ -29,13 +29,15 @@ REQUIRED_FILES = [
     "requirements.lock",
     "Dockerfile",
     "docker-compose.yml",
-    "Caddyfile",
     ".env.example",
     ".dockerignore",
     "Makefile",
     "docs/runbook.md",
     "docs/decisions.md",
     "docs/branch-protection.md",
+    "deploy/proxy/docker-compose.yml",
+    "deploy/proxy/Caddyfile",
+    "DEPLOYMENT.md",
     "docs/architecture/bidabida_architecture.png",
     "docs/preview/BidaBida_Capstone_Project_Documentation_v2.0.pdf",
     "BidaBida_Capstone_Project_Documentation_v2.0.docx",
@@ -144,12 +146,15 @@ REQUIRED_TEXT = {
     ],
     "docker-compose.yml": [
         "app:",
-        "caddy:",
+        "proxy:",
         "read_only: true",
         "no-new-privileges:true",
         "./data:/app/data",
     ],
-    "Caddyfile": ["reverse_proxy app:8000"],
+    "deploy/proxy/docker-compose.yml": ["caddy:", "80:80", "443:443", "name: proxy"],
+    "deploy/proxy/Caddyfile": ["bidabida-app:8000", "reverse_proxy"],
+    "DEPLOYMENT.md": ["shared", "proxy", "BidaBida", "do not"],
+    "deploy/proxy/Caddyfile": ["bidabida-app:8000", "reverse_proxy"],
     ".env.example": [
         "LONGCAT_API_KEY",
         "DEEPSEEK_API_KEY",
@@ -307,12 +312,21 @@ def check_compose() -> list[Check]:
                 "found" if needle in content else "absent",
             )
         )
-    for needle in ["app:", "caddy:", "read_only: true", "no-new-privileges:true"]:
+    for needle in ["app:", "proxy:", "read_only: true", "no-new-privileges:true", "./data:/app/data"]:
         checks.append(
             Check(
                 f"compose-required:{needle}",
                 needle in content,
                 "present" if needle in content else "missing",
+            )
+        )
+    proxy = read("deploy/proxy/docker-compose.yml").lower()
+    for needle in ["caddy:", "80:80", "443:443"]:
+        checks.append(
+            Check(
+                f"proxy-required:{needle}",
+                needle in proxy,
+                "present" if needle in proxy else "missing",
             )
         )
     return checks
