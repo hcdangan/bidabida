@@ -1,13 +1,9 @@
-# Rules
+# Rule corpus
 
-Source copies of the rule corpus:
+This directory contains the working rule corpus used by the RAG pipeline and the deterministic tools.
 
-- Republic Act No. 9184
-- IRR of RA 9184 (current GPPB-approved revision)
-- GPPB resolutions and circulars
-- PhilGEPS rules and supplier registration guidelines
-- BAC procedural manual
-- Philippine holiday proclamation
-- PCAB licence rules
+- `ra9184_irr.md` — RA 9184 and IRR working notes.
+- `philgeps.md` — PhilGEPS and e-procurement notes.
+- `PH_holidays_2026.csv` — holiday calendar for business-day arithmetic.
 
-Verify exact section numbers and figures against the official copies before enabling a check.
+The exact section numbers and figures must be verified against the official copies before a report quotes them. The corpus is intentionally small and dated; replace it with the official copies when available.
