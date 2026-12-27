@@ -14,7 +14,7 @@
 | SSH key | `~/.ssh/alibaba_swas` |
 | OS | Ubuntu 26.04.1 LTS |
 | Hostname | `iZt4n1576okzh2ybrspbn5Z` |
-| Docker | Not installed yet |
+| Docker | Installed (29.10.2); shared Caddy proxy running |
 
 The SSH alias is defined in `~/.ssh/config`:
 
@@ -44,7 +44,7 @@ Host alibaba-swas
 ```bash
 ssh alibaba-swas
 
-# Update the OS
+# Update the OS (optional; the server is already prepared)
 apt update && apt upgrade -y
 
 # Install Docker Engine and the Compose plugin
@@ -153,5 +153,6 @@ journalctl -u docker --no-pager | tail -50
 ## 12. Notes
 
 - The Workbench CLI is installed locally but does **not** support SWAS. Use `ssh alibaba-swas` instead.
-- The server is Ubuntu 26.04.1 LTS; Docker is not installed yet.
+- The server is Ubuntu 26.04.1 LTS; Docker is installed; the shared Caddy proxy is running; BidaBida is deployed at https://bida.47.236.85.46.nip.io.
+- Other projects should follow `DEPLOYMENT.md` and use the shared `proxy` network.
 - The app is English-only; the deployment does not need a Filipino summary.

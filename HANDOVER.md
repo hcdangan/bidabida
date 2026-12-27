@@ -11,7 +11,7 @@
 | **Repository** | https://github.com/hcdangan/bidabida (public, MIT) |
 | **Workspace** | `D:\code\BidaBida` |
 | **Last updated** | 2026-12-24 |
-| **Status** | Design baseline v2.0 + scaffold + CI gates; app logic not implemented; server Docker not installed |
+| **Status** | Design baseline v2.0 + scaffold + CI gates + shared proxy; server prepared; BidaBida scaffold deployed; app logic not implemented |
 | **Language** | English-only |
 | **License** | MIT; AIM logo and third-party content excluded |
 
@@ -23,7 +23,7 @@
 
 BidaBida reads a Philippine government bidding document or TOR, extracts the eligibility, documentary, deadline, and budget requirements, checks them against RA 9184/IRR and the supplier profile, and returns a cited bid-readiness report. It has six deterministic tools, RAG with citations, a planner, session memory, guardrails, and a LongCat → DeepSeek model fallback. The final deployment target is a **2 vCPU / 2 GB / 40 GB Alibaba Cloud SWAS** instance running Docker, with **LangSmith** for telemetry/evals and an English-only UI.
 
-The documentation and scaffold are complete. The app logic, golden dataset, evaluation results, and demo video are **not implemented yet**.
+The documentation, scaffold, and shared proxy are complete. The server is prepared and the BidaBida scaffold is deployed at https://bida.47.236.85.46.nip.io. The app logic, golden dataset, evaluation results, and demo video are **not implemented yet**.
 
 ---
 
@@ -65,7 +65,8 @@ The documentation and scaffold are complete. The app logic, golden dataset, eval
 | SSH key | `~/.ssh/alibaba_swas` |
 | OS | Ubuntu 26.04.1 LTS |
 | Hostname | `iZt4n1576okzh2ybrspbn5Z` |
-| Docker | **Not installed** |
+| Docker | Installed (29.10.2); shared Caddy proxy running |
+| Public URL | https://bida.47.236.85.46.nip.io |
 | Workbench CLI | **Not supported for SWAS** — use SSH |
 
 The SSH alias is in `~/.ssh/config` and has been tested. The private key is **never** committed.
@@ -122,6 +123,8 @@ The SSH alias is in `~/.ssh/config` and has been tested. The private key is **ne
 - [x] 2 GB plan and Ubuntu 26.04 reflected in the docs.
 - [x] Application scaffold (FastAPI, Docker Compose, Caddy, tests, eval templates).
 - [x] CI gates and branch-protection tooling.
+- [x] Shared Caddy proxy; server prepared; BidaBida scaffold deployed at https://bida.47.236.85.46.nip.io.
+- [x] `DEPLOYMENT.md` for other projects on the shared host.
 
 ---
 
@@ -129,7 +132,7 @@ The SSH alias is in `~/.ssh/config` and has been tested. The private key is **ne
 
 ### Immediate
 
-1. **Prepare the server** (needs user approval):
+1. **Prepare the server** — done: Docker, UFW, fail2ban, swap, shared Caddy proxy, BidaBida deployed.
    - `ssh alibaba-swas`
    - `apt update && apt upgrade -y`
    - Install Docker: `curl -fsSL https://get.docker.com | sh`
@@ -252,6 +255,7 @@ ssh alibaba-swas 'cd /opt/bidabida && docker compose logs -f --tail=200'
 | 2026-12-24 | Added this handover | latest |
 | 2026-12-24 | Scaffolded the app (FastAPI, Docker Compose, Caddy, tests, eval templates); 9 tests pass | latest |
 | 2026-12-24 | Added CI gates, layered tests, spec verifier, secret scan, reproducible lock, branch-protection tooling | latest |
+| 2026-12-24 | Added shared Caddy proxy, DEPLOYMENT.md, prepared SWAS server, deployed BidaBida scaffold | latest |
 
 ---
 

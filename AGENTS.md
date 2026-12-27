@@ -35,7 +35,7 @@ Golden dataset/evals → LangSmith + evals/results/
 
 ### 1.1 Scaffold status
 
-The repository is scaffolded: FastAPI app factory, config, logging, telemetry, API routes, agent, models, tools, RAG, prompts, schemas, report, guardrails, optional Gradio UI, Docker Compose (app + Caddy), tests, and eval templates. The app starts and `/health` returns 200. The tools, RAG, planner, model router, guardrails, report builder, and golden dataset are stubs (`NotImplementedError`). The server is not prepared: Docker is not installed. Next: implement the tools/RAG/planner, then the golden dataset and evals.
+The repository is scaffolded: FastAPI app factory, config, logging, telemetry, API routes, agent, models, tools, RAG, prompts, schemas, report, guardrails, optional Gradio UI, Docker Compose (app only; shared Caddy proxy in deploy/proxy/), tests, and eval templates. The app starts and `/health` returns 200. The tools, RAG, planner, model router, guardrails, report builder, and golden dataset are stubs (`NotImplementedError`). The server is prepared: Docker installed, shared Caddy proxy running, BidaBida scaffold deployed at https://bida.47.236.85.46.nip.io. Next: implement the tools/RAG/planner, then the golden dataset and evals.
 
 ### 1.2 CI gates
 
@@ -53,7 +53,7 @@ GitHub Actions runs `lint`, `format`, `types`, `unit`, `integration`, `e2e`, `sp
 8. **Keep the MVP narrow.** Six checks, one document family, English-only, 2 GB.
 9. **Avoid spending.** The only hosting cost is Alibaba ECS ~$8/month. LongCat and DeepSeek are existing subscriptions. LangSmith free tier is $0. No other costs.
 
-## 3. Hosting: Alibaba Cloud ECS General-purpose
+## 3. Hosting: Alibaba Cloud SWAS (Simple Application Server)
 
 | Item | Value |
 |---|---|
@@ -63,7 +63,8 @@ GitHub Actions runs `lint`, `format`, `types`, `unit`, `integration`, `e2e`, `sp
 | Region | Singapore (verify availability) |
 | Cost | ~$8/month (verify current price) |
 | Runtime | Docker Engine + Compose v2 |
-| Reverse proxy | Caddy + Let's Encrypt |
+| Reverse proxy | Shared Caddy in `deploy/proxy/` + Let's Encrypt |
+| Shared network | `proxy` (external); each project attaches with a unique alias |
 | Firewall | UFW + Alibaba security group: 22 (your IP), 80, 443 |
 | Swap | 1–2 GB; `vm.swappiness=10` |
 | Disk | 40 GiB; avoid PyTorch; use ONNX; log rotation |
@@ -75,42 +76,34 @@ GitHub Actions runs `lint`, `format`, `types`, `unit`, `integration`, `e2e`, `sp
 
 **Do not use Oracle Cloud, Vercel, or Supabase.** The user has ruled them out.
 
-**Deployment access:** The server is an Alibaba Cloud Simple Application Server (SWAS), not an ECS instance. The Workbench CLI does **not** support SWAS. Use standard SSH with the `alibaba-swas` alias. The private key is `~/.ssh/alibaba_swas`; never commit it. See `docs/runbook.md` for the full procedure.
+**Deployment access:** The server is an Alibaba Cloud Simple Application Server (SWAS), not an ECS instance. The Workbench CLI does **not** support SWAS. Use standard SSH with the `alibaba-swas` alias. The private key is `~/.ssh/alibaba_swas`; never commit it. See `docs/runbook.md` for the BidaBida procedure and `DEPLOYMENT.md` for deploying other projects on the shared proxy.
 
 ## 4. Docker topology (2 GB)
 
 ```yaml
 services:
   app:
-    build: ./app
+    build: .
     env_file: .env
-    networks: [frontend, backend]
-    mem_limit: 800m
+    networks:
+      proxy:
+        aliases: [bidabida-app]
+      backend:
+    mem_limit: 1g
     cpus: 1.5
     restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    volumes: ["./data:/app/data"]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 30s
       timeout: 5s
       retries: 3
 
-  caddy:
-    image: caddy:2.8
-    ports: ["80:80", "443:443"]
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    networks: [frontend]
-    mem_limit: 64m
-    restart: unless-stopped
-
-volumes:
-  caddy_data:
-  caddy_config:
-
 networks:
-  frontend:
+  proxy:
+    external: true
   backend:
     internal: true
 ```
@@ -271,6 +264,7 @@ Compare all three on the same 20 scenarios; select the default on measured accur
 - [ ] The demo video shows a guardrail firing, a fallback, and a graceful failure.
 - [ ] CI gates green: lint, format, types, unit, integration, e2e, spec, lock, secrets, build.
 - [ ] Branch protection applied from `docs/branch-protection.md`.
+- [ ] Shared Caddy proxy running; BidaBida scaffold deployed at the public URL.
 
 ## 14. Coding conventions
 
@@ -297,6 +291,8 @@ Compare all three on the same 20 scenarios; select the default on measured accur
 - Do not modify `requirements/`.
 - Do not deploy without the user's approval.
 - Do not merge with a red CI gate or a failing spec verifier.
+- Do not publish 80/443 from a project; only the shared Caddy proxy does.
+- Do not modify `/opt/bidabiday` or its data; use a separate Compose project.
 - Do not use the Workbench CLI for SWAS; use standard SSH.
 
 ## 16. Open questions

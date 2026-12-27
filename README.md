@@ -20,9 +20,9 @@
 
 ## Status
 
-**Design baseline v2.0 + scaffold. App logic, golden dataset, and evaluation results are not implemented yet.**
+**Design baseline v2.0 + scaffold + shared proxy. Server prepared; BidaBida scaffold deployed at https://bida.47.236.85.46.nip.io. App logic, golden dataset, and evaluation results are not implemented yet.**
 
-The repository contains the capstone documentation, the architecture figure, the build guide, the deployment runbook, and a runnable scaffold (FastAPI + Docker Compose + Caddy + tests + eval templates). The app starts and `/health` returns 200; the analysis pipeline, tools, RAG, planner, and golden dataset are stubs.
+The repository contains the capstone documentation, the architecture figure, the build guide, the deployment runbook, and a runnable scaffold (FastAPI + Docker Compose + shared Caddy proxy + tests + eval templates). The app starts and `/health` returns 200; the shared Caddy proxy routes to it; the analysis pipeline, tools, RAG, planner, and golden dataset are stubs.
 
 ## The problem
 
@@ -95,12 +95,14 @@ The router retries the primary once, then falls back on timeout, HTTP 429/5xx, i
 
 ## Deployment
 
-- **Host:** Alibaba Cloud ECS General-purpose, 2 vCPU / 2 GB / 40 GB ESSD, Singapore, ~$8/month (verify current price).
-- **Containers:** Docker Compose with two services — `app` (FastAPI + Gradio/simple UI) and `caddy` (TLS/reverse proxy).
+- **Host:** Alibaba Cloud SWAS, 2 vCPU / 2 GB / 40 GB ESSD, Singapore, ~$8/month.
+- **Shared proxy:** one Caddy container (`deploy/proxy/`) publishes 80/443 and routes by hostname; BidaBida is one Compose project on the shared `proxy` network.
+- **BidaBida container:** `app` only (FastAPI + Gradio/simple UI); no published ports; `backend` internal network.
+- **Other projects:** separate Compose projects on the same `proxy` network; see [`DEPLOYMENT.md`](DEPLOYMENT.md).
 - **No local LLM or Qdrant. Phoenix is optional on the 2 GB server; LangSmith remains primary. No separate worker/embedder, Valkey, Postgres, or Uptime Kuma.**
 - **English-only** output; no Filipino summary in the MVP.
-- **Free public URL:** a domain you own, or a free DDNS/nip.io hostname; Caddy obtains Let's Encrypt.
-- **Backups:** Alibaba OSS or local volume snapshots via rclone/restic.
+- **TLS:** Caddy + Let's Encrypt for each hostname.
+- **Backups:** per-project data directories; Alibaba OSS or local volume snapshots via rclone/restic.
 - **Uptime:** external free monitor or a cron healthcheck.
 
 ## Repository scaffold
@@ -164,7 +166,7 @@ bidabida/
 ├─ .github/workflows/ci.yml
 ├─ Dockerfile
 ├─ docker-compose.yml
-├─ Caddyfile
+├─ deploy/proxy/          # shared Caddy proxy
 ├─ pyproject.toml
 ├─ requirements.txt
 ├─ requirements-dev.txt
@@ -172,6 +174,7 @@ bidabida/
 ├─ requirements.lock
 ├─ .env.example
 ├─ Makefile
+├─ DEPLOYMENT.md
 ├─ AGENTS.md
 ├─ HANDOVER.md
 ├─ README.md
@@ -184,6 +187,7 @@ bidabida/
 - **[PDF preview](docs/preview/BidaBida_Capstone_Project_Documentation_v2.0.pdf)** — a rendered copy of the same document.
 - **[Architecture figure](docs/architecture/bidabida_architecture.png)** — the end-to-end diagram used in the documentation.
 - **[AGENTS.md](AGENTS.md)** — the build guide: final architecture, 2 GB constraints, model router, LangSmith, golden dataset, and coding rules.
+- **[DEPLOYMENT.md](DEPLOYMENT.md)** — shared-host deployment guide for other projects.
 - **[HANDOVER.md](HANDOVER.md)** — current state, next actions, open questions, and session log for a new agent or session.
 
 ## Responsible AI
