@@ -3,6 +3,8 @@ name: proxy
 services:
   caddy:
     image: caddy:2.8
+    environment:
+      GODEBUG: netdns=cgo
     restart: unless-stopped
     ports:
       - "80:80"

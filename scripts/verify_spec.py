@@ -154,7 +154,6 @@ REQUIRED_TEXT = {
     "deploy/proxy/docker-compose.yml": ["caddy:", "80:80", "443:443", "name: proxy"],
     "deploy/proxy/Caddyfile": ["bidabida-app:8000", "reverse_proxy"],
     "DEPLOYMENT.md": ["shared", "proxy", "BidaBida", "do not"],
-    "deploy/proxy/Caddyfile": ["bidabida-app:8000", "reverse_proxy"],
     ".env.example": [
         "LONGCAT_API_KEY",
         "DEEPSEEK_API_KEY",
@@ -312,7 +311,13 @@ def check_compose() -> list[Check]:
                 "found" if needle in content else "absent",
             )
         )
-    for needle in ["app:", "proxy:", "read_only: true", "no-new-privileges:true", "./data:/app/data"]:
+    for needle in [
+        "app:",
+        "proxy:",
+        "read_only: true",
+        "no-new-privileges:true",
+        "./data:/app/data",
+    ]:
         checks.append(
             Check(
                 f"compose-required:{needle}",
