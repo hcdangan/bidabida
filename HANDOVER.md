@@ -10,8 +10,8 @@
 | **Assignment** | Asian Institute of Management — Post-Graduate Certificate in Generative AI and Agentic AI, Capstone (Pillar 5, Weeks 23–24) |
 | **Repository** | https://github.com/hcdangan/bidabida (public, MIT) |
 | **Workspace** | `D:\code\BidaBida` |
-| **Last updated** | 2026-12-24 |
-| **Status** | Design baseline v2.0 + scaffold + CI gates + shared proxy; server prepared; BidaBida scaffold deployed; app logic not implemented |
+| **Last updated** | 2027-01-01 |
+| **Status** | Design baseline v2.0 + implemented workflow (tools, RAG, LangGraph planner, guardrails, report builder) + CI gates + shared proxy; golden dataset and retrieval baseline done; live-model evals and demo video pending |
 | **Language** | English-only |
 | **License** | MIT; AIM logo and third-party content excluded |
 
@@ -23,7 +23,7 @@
 
 BidaBida reads a Philippine government bidding document or TOR, extracts the eligibility, documentary, deadline, and budget requirements, checks them against RA 9184/IRR and the supplier profile, and returns a cited bid-readiness report. It has six deterministic tools, RAG with citations, a planner, session memory, guardrails, and a LongCat → DeepSeek model fallback. The final deployment target is a **2 vCPU / 2 GB / 40 GB Alibaba Cloud SWAS** instance running Docker, with **LangSmith** for telemetry/evals and an English-only UI.
 
-The documentation, scaffold, and shared proxy are complete. The server is prepared and the BidaBida scaffold is deployed at https://bida.47.236.85.46.nip.io. The app logic, golden dataset, evaluation results, and demo video are **not implemented yet**.
+The documentation, scaffold, and shared proxy are complete. The server is prepared and the BidaBida scaffold is deployed at https://bida.47.236.85.46.nip.io. The six tools, the RAG pipeline, the LangGraph planner, the guardrails, and the report builder are implemented, and `POST /api/analyze` runs the workflow. The 24-question golden dataset, the 20 scenarios, and an offline retrieval baseline are done. Live-model evals, LangSmith exports, and the demo video are **not done yet**.
 
 ---
 
@@ -48,9 +48,9 @@ The documentation, scaffold, and shared proxy are complete. The server is prepar
 
 ### Does not exist yet
 
-- Implemented app logic — the scaffold stubs raise `NotImplementedError` for the six tools, RAG, planner, model router, guardrails, and report builder.
-- Filled golden dataset (`evals/rag_golden.csv`, `evals/scenarios.csv`, `evals/prompt_variants.yaml` are templates).
-- Evaluation results, LangSmith exports, demo video.
+- Live-model evaluation results and LangSmith exports (`evals/results/retrieval_baseline.md` is the offline baseline only).
+- The demo video.
+- Filled prompt variants (`evals/prompt_variants.yaml` still points at prompt files that do not exist yet).
 - Docker on the server; `/opt/bidabida`; server `.env`.
 
 ### Server
@@ -140,7 +140,7 @@ The SSH alias is in `~/.ssh/config` and has been tested. The private key is **ne
    - `ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`
    - `apt install -y fail2ban && systemctl enable --now fail2ban`
    - `mkdir -p /opt/bidabida`
-2. **Implement the scaffold stubs:** six tools, RAG, planner, model router, guardrails, report builder.
+2. **Run the live-model evals:** Ragas/DeepEval/Promptfoo against LangSmith; export the results to `evals/results/`.
 3. **Build the golden dataset:** 24 RAG questions, 20 scenarios, 3 prompt variants, fallback/abuse scenarios.
 4. **Run the evals:** Ragas/DeepEval/Promptfoo; baseline vs BidaBida; export to `evals/results/`.
 5. **Instrument OTel → LangSmith; review traces.**
@@ -256,6 +256,9 @@ ssh alibaba-swas 'cd /opt/bidabida && docker compose logs -f --tail=200'
 | 2026-12-24 | Scaffolded the app (FastAPI, Docker Compose, Caddy, tests, eval templates); 9 tests pass | latest |
 | 2026-12-24 | Added CI gates, layered tests, spec verifier, secret scan, reproducible lock, branch-protection tooling | latest |
 | 2026-12-24 | Added shared Caddy proxy, DEPLOYMENT.md, prepared SWAS server, deployed BidaBida scaffold | latest |
+| 2026-12-28 | Rule corpus, six deterministic tools, and the RAG pipeline (embeddings, store, retriever, ingest) | `d880d11` |
+| 2027-01-01 | LangGraph planner finished and wired into `POST /api/analyze`; `langgraph` added to `pyproject.toml`, `requirements.lock`, and `requirements-core.txt`; report builder and output validation completed; `ExtractedField` accepts list values; tests updated | this session |
+| 2027-01-01 | Filled the 24-question RAG golden dataset and the 20 scenarios; added the offline retrieval baseline (`hit@5` 0.917, MRR 0.889) | this session |
 
 ---
 

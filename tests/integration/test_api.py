@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -20,9 +21,24 @@ def test_index(client: TestClient) -> None:
     assert "BidaBida" in response.text
 
 
-def test_analyze_not_implemented(client: TestClient) -> None:
-    response = client.post("/api/analyze", json={"document": {"text": "hello"}})
-    assert response.status_code == 501
+def test_analyze_needs_a_model_provider(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.agent import factory
+    from app.api.routes import analyze as analyze_route
+
+    settings = analyze_route.get_config().model_copy(
+        update={"longcat_api_key": None, "deepseek_api_key": None}
+    )
+    monkeypatch.setattr(analyze_route, "get_config", lambda: settings)
+    factory.reset_planner()
+    try:
+        response = client.post("/api/analyze", json={"document": {"text": "hello"}})
+    finally:
+        factory.reset_planner()
+
+    assert response.status_code == 503
+    assert "LONGCAT_API_KEY" in response.json()["detail"]
 
 
 def test_rules(client: TestClient) -> None:

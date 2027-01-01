@@ -15,4 +15,4 @@ class BaseTool(ABC):
 
     @abstractmethod
     async def run(self, payload: Any) -> CheckResult:
-        raise NotImplementedError
+        """Run the check and return its cited result."""

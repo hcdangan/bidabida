@@ -20,9 +20,9 @@
 
 ## Status
 
-**Design baseline v2.0 + scaffold + shared proxy. Server prepared; BidaBida scaffold deployed at https://bida.47.236.85.46.nip.io. App logic, golden dataset, and evaluation results are not implemented yet.**
+**Design baseline v2.0 + implemented workflow (six tools, RAG, LangGraph planner, guardrails, report builder) + 24-question golden dataset and an offline retrieval baseline. Server prepared; BidaBida scaffold deployed at https://bida.47.236.85.46.nip.io. Live-model evals, LangSmith exports, and the demo video are still pending.**
 
-The repository contains the capstone documentation, the architecture figure, the build guide, the deployment runbook, and a runnable scaffold (FastAPI + Docker Compose + shared Caddy proxy + tests + eval templates). The app starts and `/health` returns 200; the shared Caddy proxy routes to it; the analysis pipeline, tools, RAG, planner, and golden dataset are stubs.
+The repository contains the capstone documentation, the architecture figure, the build guide, the deployment runbook, and a runnable scaffold (FastAPI + Docker Compose + shared Caddy proxy + tests + eval templates). The app starts and `/health` returns 200; the shared Caddy proxy routes to it; `POST /api/analyze` runs the guarded LangGraph workflow (guard -> extract -> retrieve -> six checks -> synthesize -> validate). The 24-question RAG golden dataset, the 20 scenarios, and an offline retrieval baseline (`hit@5` 0.917, MRR 0.889) are in `evals/`.
 
 ## The problem
 
@@ -120,7 +120,7 @@ Or with Docker:
 docker compose up -d --build
 ```
 
-The scaffold includes a FastAPI app factory, config, logging, telemetry, API routes, agent, model providers, six tool stubs, RAG stubs, prompts, schemas, report builder, guardrails, an optional Gradio UI, tests, and eval templates. The tools, RAG, planner, model router, guardrails, report builder, and golden dataset raise `NotImplementedError` until they are implemented.
+The scaffold includes a FastAPI app factory, config, logging, telemetry, API routes, agent, model providers, six deterministic tools, the RAG pipeline, the LangGraph planner, the model router with a DeepSeek fallback, the report builder, input/output guardrails, an optional Gradio UI, tests, and the golden dataset with an offline retrieval evaluation.
 
 ## CI gates
 
@@ -149,7 +149,7 @@ bidabida/
 │  ├─ api/                 # routes, deps
 │  ├─ agent/               # planner, memory, router, fallback
 │  ├─ models/              # LongCat/DeepSeek providers
-│  ├─ tools/               # six tools (stubs)
+│  ├─ tools/               # six deterministic tools
 │  ├─ rag/                 # embeddings, store, retriever, ingest
 │  ├─ prompts/             # extraction, synthesis, guardrail, variants
 │  ├─ schemas/             # document, profile, checks, report

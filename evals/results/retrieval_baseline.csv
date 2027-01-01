@@ -1,0 +1,25 @@
+id,category,gold,hit_at_k,rank,top1_source,top1_section
+Q01,Advertisement,ra9184_irr.md#Advertisement and posting,True,1,ra9184_irr.md,Advertisement and posting
+Q02,Advertisement,ra9184_irr.md#Advertisement and posting,True,1,ra9184_irr.md,Advertisement and posting
+Q03,Advertisement,ra9184_irr.md#Advertisement and posting,True,1,ra9184_irr.md,Advertisement and posting
+Q04,Advertisement,ra9184_irr.md#Advertisement and posting,True,1,ra9184_irr.md,Advertisement and posting
+Q05,Eligibility,ra9184_irr.md#Eligibility,True,1,ra9184_irr.md,Eligibility
+Q06,Eligibility,ra9184_irr.md#Eligibility,True,1,ra9184_irr.md,Eligibility
+Q07,Eligibility,ra9184_irr.md#Eligibility,True,1,ra9184_irr.md,Eligibility
+Q08,Eligibility,ra9184_irr.md#Eligibility,True,1,ra9184_irr.md,Eligibility
+Q09,Eligibility,ra9184_irr.md#Eligibility,True,1,ra9184_irr.md,Eligibility
+Q10,Bid security,ra9184_irr.md#Bid security and performance security,True,1,ra9184_irr.md,Bid security and performance security
+Q11,Bid security,ra9184_irr.md#Bid security and performance security,True,1,ra9184_irr.md,Bid security and performance security
+Q12,Bid security,ra9184_irr.md#Bid security and performance security,True,1,ra9184_irr.md,Bid security and performance security
+Q13,Bid security,ra9184_irr.md#Bid security and performance security,True,1,ra9184_irr.md,Bid security and performance security
+Q14,BAC and evaluation,ra9184_irr.md#BAC and evaluation,True,1,ra9184_irr.md,BAC and evaluation
+Q15,BAC and evaluation,ra9184_irr.md#BAC and evaluation,True,3,ra9184_irr.md,general
+Q16,BAC and evaluation,ra9184_irr.md#BAC and evaluation,True,1,ra9184_irr.md,BAC and evaluation
+Q17,BAC and evaluation,ra9184_irr.md#BAC and evaluation,True,1,ra9184_irr.md,BAC and evaluation
+Q18,Prohibited acts,ra9184_irr.md#Prohibited acts,True,1,ra9184_irr.md,Prohibited acts
+Q19,Prohibited acts,ra9184_irr.md#Prohibited acts,True,1,ra9184_irr.md,Prohibited acts
+Q20,Prohibited acts,ra9184_irr.md#Prohibited acts,True,1,ra9184_irr.md,Prohibited acts
+Q21,Protest,ra9184_irr.md#Protest,True,1,ra9184_irr.md,Protest
+Q22,Protest,ra9184_irr.md#Protest,True,1,ra9184_irr.md,Protest
+Q23,PhilGEPS,philgeps.md#PhilGEPS and e-procurement — working notes,False,0,philgeps.md,Verification note
+Q24,PhilGEPS,philgeps.md#PhilGEPS and e-procurement — working notes,False,0,philgeps.md,general

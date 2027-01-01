@@ -35,7 +35,7 @@ Golden dataset/evals → LangSmith + evals/results/
 
 ### 1.1 Scaffold status
 
-The repository is scaffolded: FastAPI app factory, config, logging, telemetry, API routes, agent, models, tools, RAG, prompts, schemas, report, guardrails, optional Gradio UI, Docker Compose (app only; shared Caddy proxy in deploy/proxy/), tests, and eval templates. The app starts and `/health` returns 200. The tools, RAG, planner, model router, guardrails, report builder, and golden dataset are stubs (`NotImplementedError`). The server is prepared: Docker installed, shared Caddy proxy running, BidaBida scaffold deployed at https://bida.47.236.85.46.nip.io. Next: implement the tools/RAG/planner, then the golden dataset and evals.
+The repository is scaffolded: FastAPI app factory, config, logging, telemetry, API routes, agent, models, tools, RAG, prompts, schemas, report, guardrails, optional Gradio UI, Docker Compose (app only; shared Caddy proxy in deploy/proxy/), tests, and eval templates. The app starts and `/health` returns 200. The six tools, the RAG pipeline, the LangGraph planner, the model router, the report builder, and the guardrails are implemented, and `POST /api/analyze` runs the workflow end to end. The 24-question RAG golden dataset, the 20 scenarios, and an offline retrieval baseline exist in `evals/` (baseline `hit@5` 0.917, MRR 0.889). The server is prepared: Docker installed, shared Caddy proxy running, BidaBida scaffold deployed at https://bida.47.236.85.46.nip.io. Next: run the live-model evals (Ragas/DeepEval/Promptfoo) against LangSmith, export the results, then record the demo video.
 
 ### 1.2 CI gates
 

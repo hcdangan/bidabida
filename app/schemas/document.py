@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 from app.schemas.profile import SupplierProfile
@@ -16,7 +18,7 @@ class DocumentInput(BaseModel):
 
 class ExtractedField(BaseModel):
     name: str
-    value: str | int | float | bool | None = None
+    value: str | int | float | bool | list[Any] | dict[str, Any] | None = None
     confidence: float = Field(ge=0.0, le=1.0)
     evidence: str | None = None
 

@@ -31,6 +31,8 @@ def test_live_server() -> None:
     env["CACHE_DIR"] = os.path.join(env["DATA_DIR"], "cache")
     env["APP_ENV"] = "development"
     env["SECRET_KEY"] = "e2e-secret-key"
+    env.pop("LONGCAT_API_KEY", None)
+    env.pop("DEEPSEEK_API_KEY", None)
 
     process = subprocess.Popen(
         [
@@ -72,7 +74,8 @@ def test_live_server() -> None:
         analyze = httpx.post(
             f"{base}/api/analyze", json={"document": {"text": "hello"}}, timeout=5.0
         )
-        assert analyze.status_code == 501
+        # no model provider is configured in the e2e run, so the workflow is unavailable
+        assert analyze.status_code == 503
 
         rules = httpx.get(f"{base}/api/rules", timeout=5.0)
         assert rules.status_code == 200
