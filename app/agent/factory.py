@@ -7,6 +7,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from pydantic import SecretStr
+
 from app.agent.planner import Planner
 from app.agent.router import ModelRouter
 from app.config import Settings
@@ -30,12 +32,17 @@ class EmptyRetriever:
         return []
 
 
+def has_secret(value: SecretStr | None) -> bool:
+    """A blank value in .env means the provider is not configured."""
+    return value is not None and bool(value.get_secret_value().strip())
+
+
 def build_model_router(settings: Settings) -> ModelRouter | None:
     """LongCat is primary; DeepSeek takes over when it is configured."""
     providers: list[Any] = []
-    if settings.longcat_api_key is not None:
+    if has_secret(settings.longcat_api_key):
         providers.append(LongCatProvider(settings))
-    if settings.deepseek_api_key is not None:
+    if has_secret(settings.deepseek_api_key):
         providers.append(DeepSeekProvider(settings))
     if not providers:
         return None

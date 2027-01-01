@@ -12,6 +12,7 @@ from app.agent.router import ModelRouter
 from app.guardrails.injection import InjectionClassifier
 from app.guardrails.output_validation import validate_report
 from app.guardrails.pii import redact
+from app.logging import get_logger
 from app.prompts.extraction import build_extraction_messages
 from app.report.builder import ReportBuilder
 from app.schemas.checks import CheckResult, CheckStatus
@@ -48,6 +49,8 @@ Omit a name or set its value to null when it is not stated. Never invent a value
 DATE_KEYS: tuple[str, ...] = ("advertisement_start", "deadline")
 AMOUNT_KEYS: tuple[str, ...] = ("abc_php", "bid_security_php", "performance_security_php")
 RETRIEVAL_STOPWORDS = "eligibility requirements advertisement deadline documents bid security"
+
+logger = get_logger(__name__)
 
 
 class PlannerState(TypedDict, total=False):
@@ -230,9 +233,12 @@ class Planner:
                 for item in raw_fields
                 if isinstance(item, dict) and item.get("name")
             ]
-        except (ValueError, KeyError, TypeError, RuntimeError) as exc:
+        except Exception as exc:  # a provider or JSON failure must not crash the request
+            logger.warning("extract.failed", error=f"{type(exc).__name__}: {exc}")
             return {
-                "extracted": ExtractedDocument(fields=[], warnings=[f"extraction failed: {exc}"])
+                "extracted": ExtractedDocument(
+                    fields=[], warnings=["the model could not read the document"]
+                )
             }
         return {"extracted": ExtractedDocument(fields=fields)}
 

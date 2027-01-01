@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.agent.factory import build_tools
+from app.agent.factory import build_model_router, build_tools, has_secret
 from app.agent.planner import Planner, field_values, unverifiable
 from app.models.base import ModelResponse
 from app.report.builder import ReportBuilder
@@ -149,3 +149,16 @@ def test_unverifiable_check() -> None:
     result = unverifiable("check_deadline", "no inputs")
     assert result.status is CheckStatus.UNVERIFIABLE
     assert result.check == "check_deadline"
+
+
+def test_blank_api_keys_mean_no_provider() -> None:
+    from app.config import Settings
+
+    blank = Settings(longcat_api_key="", deepseek_api_key="")
+    assert has_secret(blank.longcat_api_key) is False
+    assert build_model_router(blank) is None
+
+    configured = Settings(longcat_api_key="sk-test", deepseek_api_key="")
+    router = build_model_router(configured)
+    assert router is not None
+    assert router.fallback is router.primary
