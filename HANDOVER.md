@@ -11,7 +11,7 @@
 | **Repository** | https://github.com/hcdangan/bidabida (public, MIT) |
 | **Workspace** | `D:\code\BidaBida` |
 | **Last updated** | 2027-01-01 |
-| **Status** | Design baseline v2.0 + implemented workflow (tools, RAG, LangGraph planner, guardrails, report builder) + CI gates + shared proxy; golden dataset and retrieval baseline done; live-model evals and demo video pending |
+| **Status** | Implemented workflow (tools, RAG, LangGraph planner, guardrails, report builder) deployed and healthy at the public URL; golden dataset and retrieval baseline done; live-model evals and demo video pending; model API keys still empty on the server |
 | **Language** | English-only |
 | **License** | MIT; AIM logo and third-party content excluded |
 
@@ -259,6 +259,7 @@ ssh alibaba-swas 'cd /opt/bidabida && docker compose logs -f --tail=200'
 | 2026-12-28 | Rule corpus, six deterministic tools, and the RAG pipeline (embeddings, store, retriever, ingest) | `d880d11` |
 | 2027-01-01 | LangGraph planner finished and wired into `POST /api/analyze`; `langgraph` added to `pyproject.toml`, `requirements.lock`, and `requirements-core.txt`; report builder and output validation completed; `ExtractedField` accepts list values; tests updated | this session |
 | 2027-01-01 | Filled the 24-question RAG golden dataset and the 20 scenarios; added the offline retrieval baseline (`hit@5` 0.917, MRR 0.889) | this session |
+| 2027-01-01 | Deployed the workflow to the SWAS server and rebuilt the image; `https://bida.47.236.85.46.nip.io` is healthy, `/api/analyze` returns 503 until the keys in `/opt/bidabida/.env` are filled in | `36238de` |
 
 ---
 
